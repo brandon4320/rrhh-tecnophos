@@ -7,7 +7,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { tokenDeIntegracionValido } from '@/lib/integraciones'
-import { elegirCarnet, empresaDe, esCarnetAplicador, mimeMostrable, slugsDe, TIPO_CARNET_APLICADOR, type Aplicador, type Carnet, type Marca } from './reglas'
+import { elegirCarnet, empresaDe, esCalibracion, esCarnetAplicador, esDetector, mimeMostrable, slugsDe, TIPO_CARNET_APLICADOR, type Aplicador, type Calibracion, type Carnet, type Detector, type Marca } from './reglas'
 
 export type Admin = ReturnType<typeof createAdminClient>
 
@@ -71,5 +71,55 @@ export async function archivoCarnet(admin: Admin, id: string): Promise<{ path: s
   const cert = uno(data?.certificado as Uno<{ empleado: Uno<{ activo: boolean | null; empresa: Uno<{ slug: string }> }>; tipo: Uno<{ nombre: string }> }>)
   const emp = uno(cert?.empleado ?? null)
   if (!data?.path || !cert || !emp?.activo || !empresaDe(uno(emp.empresa)?.slug) || !esCarnetAplicador(uno(cert.tipo)?.nombre) || !mimeMostrable(data.mime_type)) return null
+  return { path: data.path, nombre: data.nombre, mime: data.mime_type as string }
+}
+
+interface FilaEquipo {
+  id: string
+  nombre: string
+  tipo: string | null
+  numero_serie: string | null
+  activo: boolean | null
+  empresa: Uno<{ slug: string }>
+  certificados: { id: string; fecha_emision: string | null; fecha_vencimiento: string | null; tipo: Uno<{ nombre: string }>; archivos: { id: string; mime_type: string | null; uploaded_at: string | null }[] | null }[] | null
+}
+
+/** Detectores de gas (Dräger) activos de las empresas del recorte, con su última calibración. */
+export async function detectores(admin: Admin, marca: Marca | null): Promise<{ generado: string; detectores: Detector[] }> {
+  const { data, error } = await admin
+    .from('equipos')
+    .select('id, nombre, tipo, numero_serie, activo, empresa:empresas(slug), certificados(id, fecha_emision, fecha_vencimiento, tipo:tipos_certificado(nombre), archivos(id, mime_type, uploaded_at))')
+    .eq('activo', true)
+  if (error) throw new Error(`equipos: ${error.message}`)
+  const slugs = new Set(slugsDe(marca))
+  const lista: Detector[] = []
+  for (const e of (data ?? []) as unknown as FilaEquipo[]) {
+    const slug = uno(e.empresa)?.slug
+    const empresa = empresaDe(slug)
+    // Solo detectores con número de serie, de empresas del recorte (nada de otros equipos).
+    if (!e.activo || !slug || !slugs.has(slug) || !empresa || !esDetector(e.tipo, e.nombre) || !e.numero_serie?.trim()) continue
+    const cals: Calibracion[] = (e.certificados ?? [])
+      .filter((c) => esCalibracion(uno(c.tipo)?.nombre))
+      .map((c) => {
+        const archivo = (c.archivos ?? []).filter((a) => mimeMostrable(a.mime_type)).sort((a, b) => (b.uploaded_at ?? '').localeCompare(a.uploaded_at ?? ''))[0]
+        return { certificadoId: c.id, emitido: c.fecha_emision?.slice(0, 10) ?? null, vence: c.fecha_vencimiento?.slice(0, 10) ?? null, archivoId: archivo?.id ?? null }
+      })
+    lista.push({ equipoId: e.id, nombre: e.nombre, numeroSerie: e.numero_serie.trim(), marca: empresa.marca, base: empresa.base, calibracion: elegirCarnet(cals) })
+  }
+  lista.sort((a, b) => a.numeroSerie.localeCompare(b.numeroSerie))
+  return { generado: new Date().toISOString(), detectores: lista }
+}
+
+/** Archivo de la calibración de un detector del recorte, o null (cualquier otro archivo → 404). */
+export async function archivoCalibracion(admin: Admin, id: string): Promise<{ path: string; nombre: string; mime: string } | null> {
+  const { data, error } = await admin
+    .from('archivos')
+    .select('path, nombre, mime_type, certificado:certificados!inner(equipo:equipos(nombre, tipo, activo, empresa:empresas(slug)), tipo:tipos_certificado(nombre))')
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw new Error(`archivos: ${error.message}`)
+  const cert = uno(data?.certificado as Uno<{ equipo: Uno<{ nombre: string; tipo: string | null; activo: boolean | null; empresa: Uno<{ slug: string }> }>; tipo: Uno<{ nombre: string }> }>)
+  const eq = uno(cert?.equipo ?? null)
+  if (!data?.path || !cert || !eq?.activo || !empresaDe(uno(eq.empresa)?.slug) || !esDetector(eq.tipo, eq.nombre) || !esCalibracion(uno(cert.tipo)?.nombre) || !mimeMostrable(data.mime_type)) return null
   return { path: data.path, nombre: data.nombre, mime: data.mime_type as string }
 }

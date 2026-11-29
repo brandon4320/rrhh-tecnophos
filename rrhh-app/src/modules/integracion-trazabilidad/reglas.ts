@@ -68,3 +68,38 @@ export function elegirCarnet<T extends { vence: string | null }>(carnets: T[]): 
   if (!carnets.length) return null
   return [...carnets].sort((a, b) => (b.vence ?? '').localeCompare(a.vence ?? ''))[0]
 }
+
+// ── Detectores de gas (Dräger) ───────────────────────────────────────────────
+// Decisión de Brandon (28/11/2026): el portal también toma de acá los detectores Dräger con su
+// certificado de calibración (para registrar con qué equipo se midió y si estaba calibrado).
+// Solo equipos de medición de gas de las empresas del recorte; ni palas, ni autoelevadores, ni matafuegos.
+
+/** Tipo de certificado que cuenta como calibración del detector (tipos_certificado.nombre). */
+export const TIPO_CALIBRACION = 'Calibración'
+
+export function esCalibracion(nombreTipo: string | null | undefined): boolean {
+  return !!nombreTipo && normal(nombreTipo) === normal(TIPO_CALIBRACION)
+}
+
+/** Un equipo de Gestión es detector de gas si su tipo (o su nombre) dice Dräger/Draeger/Drager. */
+export function esDetector(tipo: string | null | undefined, nombre: string | null | undefined): boolean {
+  const t = normal(`${tipo ?? ''} ${nombre ?? ''}`)
+  return /\b(draeger|drager|draguer)\b/.test(t)
+}
+
+export interface Calibracion {
+  certificadoId: string
+  /** 'AAAA-MM-DD' o null. */
+  emitido: string | null
+  vence: string | null
+  archivoId: string | null
+}
+
+export interface Detector {
+  equipoId: string
+  nombre: string
+  numeroSerie: string
+  marca: Marca
+  base: Base | null
+  calibracion: Calibracion | null
+}

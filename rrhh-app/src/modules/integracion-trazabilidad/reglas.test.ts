@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { elegirCarnet, empresaDe, esCarnetAplicador, leerMarca, mimeMostrable, slugsDe } from './reglas'
+import { elegirCarnet, empresaDe, esCalibracion, esCarnetAplicador, esDetector, leerMarca, mimeMostrable, slugsDe } from './reglas'
 
 describe('integración trazabilidad: qué se muestra', () => {
   it('solo aplicadores de Tecnophos y ADC; Serviwhite no', () => {
@@ -30,5 +30,22 @@ describe('integración trazabilidad: qué se muestra', () => {
   it('con dos carnets vale el que vence más tarde', () => {
     expect(elegirCarnet([{ vence: '2026-01-01' }, { vence: '2028-05-01' }, { vence: null }])).toEqual({ vence: '2028-05-01' })
     expect(elegirCarnet([])).toBeNull()
+  })
+})
+
+
+describe('detectores para el portal de trazabilidad', () => {
+  it('solo los Dräger cuentan como detectores (por tipo o por nombre)', () => {
+    expect(esDetector('Draeger', 'Drager')).toBe(true)
+    expect(esDetector(null, 'Drager - BUNGE PGSM')).toBe(true)
+    expect(esDetector('Dräger', 'X-am 5000')).toBe(true)
+    expect(esDetector('ABC', 'MATAFUEGO 10 KG - COFCO PGSM')).toBe(false)
+    expect(esDetector(null, 'Pala N°3')).toBe(false)
+    expect(esDetector(null, 'Autoelevador')).toBe(false)
+  })
+  it('la calibración se reconoce sin importar tildes ni mayúsculas', () => {
+    expect(esCalibracion('Calibración')).toBe(true)
+    expect(esCalibracion('calibracion')).toBe(true)
+    expect(esCalibracion('Prueba hidráulica')).toBe(false)
   })
 })

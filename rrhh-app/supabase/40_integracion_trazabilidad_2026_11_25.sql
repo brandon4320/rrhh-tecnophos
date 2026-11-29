@@ -1,5 +1,5 @@
 -- ============================================================
--- 37 — Token del Portal de Trazabilidad (25/11/2026)
+-- 40 — Token del Portal de Trazabilidad (25/11/2026)
 --
 -- El portal (trazabilidad.tecnophos.com.ar, Cloudflare) lee los carnets de
 -- aplicador desde acá para armar la cuadrilla de cada fumigación, sin cargarlos
