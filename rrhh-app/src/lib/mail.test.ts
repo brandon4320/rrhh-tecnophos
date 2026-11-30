@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { casillaMail, hayCanalMail, limpiarClave } from './mail'
+import { casillaMail, hayCanalMail, largoClave, limpiarClave } from './mail'
 
 const original = { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
 
@@ -49,6 +49,31 @@ describe('hayCanalMail', () => {
     process.env.GMAIL_USER = 'casilla@example.com'
     process.env.GMAIL_APP_PASSWORD = '\n'
     expect(hayCanalMail()).toBe(false)
+  })
+
+  it('el largo de la clave se cuenta ya limpia', () => {
+    process.env.GMAIL_USER = 'casilla@example.com'
+    process.env.GMAIL_APP_PASSWORD = 'abcd efgh ijkl mnop'
+    // Lo que importa del diagnóstico: con espacios son 19, y eso haría pensar
+    // que la clave está mal cuando en realidad mide los 16 que tiene que medir.
+    expect(largoClave()).toBe(16)
+
+    process.env.GMAIL_APP_PASSWORD = 'abcdefghijklmnopqrst'
+    expect(largoClave()).toBe(20)
+  })
+
+  it('sin clave, el largo es 0 y no revienta', () => {
+    delete process.env.GMAIL_APP_PASSWORD
+    expect(largoClave()).toBe(0)
+  })
+
+  it('el largo no depende de GMAIL_USER', () => {
+    // Si saliera de `credenciales()`, sin usuario diría 0 teniendo la clave
+    // cargada, y mandaría a corregir la variable que estaba bien.
+    delete process.env.GMAIL_USER
+    process.env.GMAIL_APP_PASSWORD = 'abcdefghijklmnop'
+    expect(hayCanalMail()).toBe(false)
+    expect(largoClave()).toBe(16)
   })
 
   it('sin variables, no hay canal', () => {

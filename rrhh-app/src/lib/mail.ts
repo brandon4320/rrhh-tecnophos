@@ -85,6 +85,24 @@ export function casillaMail(): string | null {
 }
 
 /**
+ * Cuántos caracteres tiene la clave cargada, ya limpia. 0 si no hay ninguna.
+ *
+ * El VALOR no sale nunca de este archivo; el largo, sí. Cuando Gmail rechaza
+ * las credenciales no dice de qué se queja, y saber que lo que está cargado
+ * no mide 16 separa en el acto "está mal escrita" de "está bien escrita pero
+ * revocada" — que se arreglan en lugares distintos. Un número no reconstruye
+ * una clave de 16 letras.
+ *
+ * ★ Mira la variable sola, NO `credenciales()`: esa devuelve null si falta
+ *   cualquiera de las dos, así que con GMAIL_USER ausente diría "una clave de
+ *   0 caracteres" teniéndola cargada, y mandaría a corregir la que estaba
+ *   bien. El largo de la clave no depende del usuario.
+ */
+export function largoClave(): number {
+  return limpiarClave(process.env.GMAIL_APP_PASSWORD).length
+}
+
+/**
  * La URL pública de la app, para armar los links de los mails.
  *
  * Tiene que estar sí o sí: un mail con un link relativo o apuntando a
