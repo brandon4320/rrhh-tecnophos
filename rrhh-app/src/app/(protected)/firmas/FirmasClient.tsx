@@ -152,7 +152,13 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
       // El error de Gmail va entero y queda un rato largo: es lo único que
       // dice qué hay que corregir, y es largo.
       if (!json.ok) {
-        toast.error('Gmail no aceptó la casilla.', { description: json.error, duration: 15_000 })
+        // Con qué probó, además de lo que contestó Gmail: el error de Google
+        // no nombra la casilla ni dice si la clave tiene el largo que debería,
+        // y son las dos cosas que deciden dónde hay que ir a corregir.
+        toast.error('Gmail no aceptó la casilla.', {
+          description: `${json.error} — Probó con ${json.casilla ?? 'ninguna casilla'} y una clave de ${json.largoClave} caracteres; una contraseña de aplicación tiene 16.`,
+          duration: 20_000,
+        })
       } else if (!json.url) {
         toast.warning('La casilla anda, pero falta la dirección pública del sistema.', {
           description: 'Sin NEXT_PUBLIC_APP_URL el envío corta igual: los links del mail no se pueden armar.',
