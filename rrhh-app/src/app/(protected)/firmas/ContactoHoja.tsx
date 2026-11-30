@@ -94,7 +94,6 @@ export default function ContactoHoja({
             value={email}
             onChange={(e) => { setEmail(e.target.value); setAviso(null) }}
           />
-          <p className="mt-1.5 text-xs text-muted-foreground">Ahí le llega el link para firmar.</p>
         </div>
 
         <div>

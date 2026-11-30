@@ -43,20 +43,24 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'No se entendió a quién editar.' }, { status: 400 })
   }
 
-  // ★ El CUIL vacío NO borra el que haya: se deja como está.
+  // ★ Un campo que NO viene no se toca. Un campo que viene VACÍO sí.
   //
-  // La pantalla no muestra el CUIL cargado (son datos de 94 personas a la
-  // vista para corregir el de una), así que el campo aparece vacío siempre. Si
-  // vacío significara "borralo", editarle el mail a alguien le borraría el
-  // CUIL y lo dejaría afuera de su propio link sin que nadie lo note. Tampoco
-  // existe el caso contrario: borrar un CUIL no arregla nada.
-  //
-  // El mail sí: es el único campo que se ve, así que vaciarlo es una orden.
+  // La diferencia importa porque los dos borrados son invisibles: dejan a la
+  // persona afuera de su propio link y el guardado contesta que salió bien.
+  //   · `cuil` ausente o vacío → se deja el que haya. La pantalla no muestra
+  //     el CUIL cargado (son datos de 94 personas a la vista para corregir el
+  //     de una), así que el campo aparece vacío siempre; si vacío significara
+  //     "borralo", editarle el mail a alguien le borraría el CUIL. Y borrar un
+  //     CUIL no arregla nada, así que el caso contrario no existe.
+  //   · `email` ausente → se deja el que haya; vacío → se borra. La pantalla
+  //     SÍ lo muestra, así que vaciarlo a mano es una orden; pero un pedido
+  //     que ni menciona el mail no está pidiendo nada sobre el mail.
+  const mandaEmail = typeof cuerpo?.email === 'string'
   const escrito = typeof cuerpo?.cuil === 'string' ? cuerpo.cuil.trim() : ''
-  const v = validarContacto(typeof cuerpo?.email === 'string' ? cuerpo.email : '', escrito)
+  const v = validarContacto(mandaEmail ? (cuerpo!.email as string) : '', escrito)
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 })
-  const { email } = v.valor
-  const cuil = escrito ? v.valor.cuil : null
+  const email = mandaEmail ? v.valor.email : undefined
+  const cuil = escrito ? v.valor.cuil : undefined
 
   // ── Repetidos ──
   // Se busca con el cliente de sesión, así que solo ve las empresas que esa
@@ -91,30 +95,40 @@ export async function PATCH(request: Request) {
     const nombreDe = (e: { nombre: string; apellido: string | null }) =>
       `${e.apellido ?? ''} ${e.nombre}`.trim()
 
-    // El CUIL repetido no se puede forzar: dos personas no comparten CUIL, así
-    // que uno de los dos legajos está mal y hay que mirarlo antes de pisar
-    // nada.
+    // Los dos choques AVISAN y dejan seguir; ninguno corta.
+    //
+    // El del mail porque pasa de verdad: dos personas de la casa comparten una
+    // casilla. El del CUIL porque, aunque dos personas no comparten CUIL, UNA
+    // persona sí puede tener dos legajos en el grupo —Tecnophos y ADC son
+    // empresas distintas con nóminas distintas— y ahí el mismo CUIL va en los
+    // dos. Cortar con un error dejaría ese caso sin salida más que por SQL,
+    // que es justo el agujero que este botón vino a tapar.
     const mismoCuil = cuil ? choques.find((e) => e.cuil === cuil) : undefined
-    if (mismoCuil) {
-      return NextResponse.json(
-        { error: `Ese CUIL ya está cargado en ${nombreDe(mismoCuil)}. Dos personas no pueden tener el mismo.` },
-        { status: 409 }
-      )
-    }
-
-    // El mail repetido sí: pasa de verdad cuando dos personas de la casa
-    // comparten una casilla. Se avisa y se deja seguir.
     const mismoMail = email ? choques.find((e) => e.email === email) : undefined
-    if (mismoMail && cuerpo?.forzar !== true) {
-      return NextResponse.json({
-        aviso: `Ese mail ya es el de ${nombreDe(mismoMail)}${mismoMail.activo === false ? ' (dado de baja)' : ''}. Las dos personas van a recibir su propio link a la misma casilla.`,
-      })
+    const deBaja = (e: { activo: boolean | null }) => (e.activo === false ? ' (dado de baja)' : '')
+
+    if (cuerpo?.forzar !== true && (mismoCuil || mismoMail)) {
+      const avisos = [
+        mismoCuil &&
+          `Ese CUIL ya está cargado en ${nombreDe(mismoCuil)}${deBaja(mismoCuil)}. Si no es la misma persona con dos legajos, uno de los dos está mal.`,
+        mismoMail &&
+          `Ese mail ya es el de ${nombreDe(mismoMail)}${deBaja(mismoMail)}. Las dos personas van a recibir su propio link a la misma casilla.`,
+      ].filter(Boolean)
+      return NextResponse.json({ aviso: avisos.join(' ') })
     }
+  }
+
+  // Solo los campos que el pedido trajo. Un `update({})` lo rechaza PostgREST,
+  // pero a esa altura ya pasó la validación: si no hay nada que cambiar, se
+  // contesta que no hay nada que cambiar.
+  const cambios = { ...(mandaEmail ? { email } : {}), ...(cuil ? { cuil } : {}) }
+  if (Object.keys(cambios).length === 0) {
+    return NextResponse.json({ error: 'No mandaste nada para cambiar.' }, { status: 400 })
   }
 
   const { data, error } = await supabase
     .from('empleados')
-    .update(cuil ? { email, cuil } : { email })
+    .update(cambios)
     .eq('id', id)
     .select('id, email, cuil')
     .maybeSingle()
