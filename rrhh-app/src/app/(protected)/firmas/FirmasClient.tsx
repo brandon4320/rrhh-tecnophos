@@ -127,10 +127,19 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
   }
 
   /**
-   * Prueba la casilla contra Gmail sin mandarle nada a nadie. Es un
+   * Prueba el canal de mails contra Gmail sin mandarle nada a nadie. Es un
    * diagnóstico, no un envío: ninguna fila de `recibo_mails`, ningún token,
-   * ningún empleado. Por eso se puede apretar las veces que haga falta
-   * mientras se acomoda la configuración del servidor.
+   * ningún empleado.
+   *
+   * ★ Prueba el canal ENTERO, no solo la casilla. El envío necesita las dos
+   *   cosas —la casilla Y la dirección pública— y corta con 503 si falta
+   *   cualquiera de las dos. Un verde que mire solo a Gmail dejaría apretar
+   *   Enviar a 94 personas para enterarse recién ahí de que faltaba la URL,
+   *   que es justo lo que este botón viene a evitar.
+   *
+   * Cada intento es un login contra Gmail: si la clave está mal, repetirlo
+   * muchas veces seguidas puede hacer que Google bloquee la cuenta por un
+   * rato. Se aprieta para confirmar un cambio, no en loop.
    */
   async function probar() {
     setProbando(true)
@@ -138,15 +147,21 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
       const res = await fetch('/api/recibos/probar-casilla', { method: 'POST' })
       const json = await res.json().catch(() => null)
       if (!res.ok) throw new Error(json?.error ?? `El servidor respondió ${res.status}`)
+      if (!json) throw new Error('El servidor contestó algo que no se entiende.')
 
-      if (json.ok) {
-        toast.success('La casilla anda.', {
-          description: `Manda desde ${json.casilla}. Los links van a ${json.url ?? '—'}.`,
+      // El error de Gmail va entero y queda un rato largo: es lo único que
+      // dice qué hay que corregir, y es largo.
+      if (!json.ok) {
+        toast.error('Gmail no aceptó la casilla.', { description: json.error, duration: 15_000 })
+      } else if (!json.url) {
+        toast.warning('La casilla anda, pero falta la dirección pública del sistema.', {
+          description: 'Sin NEXT_PUBLIC_APP_URL el envío corta igual: los links del mail no se pueden armar.',
+          duration: 15_000,
         })
       } else {
-        // El error de Gmail va entero y queda un rato largo: es lo único que
-        // dice qué hay que corregir, y es largo.
-        toast.error('Gmail no aceptó la casilla.', { description: json.error, duration: 15_000 })
+        toast.success('El envío está listo.', {
+          description: `Manda desde ${json.casilla} y los links van a ${json.url}.`,
+        })
       }
     } catch (e) {
       toast.error(mensajeError(e, 'probar la casilla'))
