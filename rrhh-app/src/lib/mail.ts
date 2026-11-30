@@ -50,8 +50,38 @@ export interface Mail {
   adjuntos?: Adjunto[]
 }
 
+/**
+ * Deja la contraseña de aplicación como la espera SMTP.
+ *
+ * ★ Google muestra la contraseña de aplicación partida en cuatro grupos de
+ *   cuatro ("abcd efgh ijkl mnop") y quien la copia de ahí se trae los
+ *   espacios. SMTP la manda tal cual y Gmail contesta
+ *   `535-5.7.8 Username and Password not accepted`, que no dice una palabra
+ *   de espacios: parece una clave equivocada y se busca el problema donde no
+ *   está (nos costó el primer envío, 30/11/2026). Una contraseña de
+ *   aplicación son 16 letras y NUNCA tiene espacios, así que sacarlos no
+ *   puede romper una válida. Lo mismo con el salto de línea que deja pegar
+ *   desde un archivo.
+ */
+export function limpiarClave(v: string | undefined | null): string {
+  return (v ?? '').replace(/\s+/g, '')
+}
+
+/** Las credenciales de la casilla, ya limpias, o null si falta alguna. */
+function credenciales(): { usuario: string; clave: string } | null {
+  const usuario = process.env.GMAIL_USER?.trim()
+  const clave = limpiarClave(process.env.GMAIL_APP_PASSWORD)
+  if (!usuario || !clave) return null
+  return { usuario, clave }
+}
+
 export function hayCanalMail(): boolean {
-  return Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
+  return credenciales() !== null
+}
+
+/** La dirección de la casilla que manda, para mostrarla al diagnosticar. */
+export function casillaMail(): string | null {
+  return credenciales()?.usuario ?? null
 }
 
 /**
@@ -96,14 +126,39 @@ function obtenerTransporte(usuario: string, clave: string): Transporter {
 }
 
 /**
+ * Le pregunta a Gmail si las credenciales sirven, SIN mandarle nada a nadie:
+ * abre la conexión, saluda, se autentica y corta (eso hace `verify()`).
+ *
+ * Existe porque hasta ahora la única forma de saber si la casilla estaba bien
+ * configurada era mandarle el mail a un empleado de verdad y mirar si fallaba:
+ * una fila en rojo en `recibo_mails` por cada intento de diagnóstico, y el
+ * riesgo de que un error de configuración recién se descubra en medio de una
+ * tanda de 94. Esto no escribe nada en la base ni toca a ningún empleado.
+ *
+ * Nunca lanza, por lo mismo que `enviarMail`: el texto del error es lo útil.
+ */
+export async function verificarCanal(): Promise<ResultadoMail> {
+  const cred = credenciales()
+  if (!cred) return { ok: false, error: 'Sin casilla de mail configurada' }
+
+  try {
+    await obtenerTransporte(cred.usuario, cred.clave).verify()
+    return { ok: true }
+  } catch (e) {
+    const texto = e instanceof Error ? e.message : 'Error desconocido al probar la casilla'
+    return { ok: false, error: texto.slice(0, 300) }
+  }
+}
+
+/**
  * Manda UN mail. Nunca lanza: devuelve el error como texto para que el que
  * llama pueda registrarlo en `recibo_mails` y seguir con el resto de la tanda
  * (un mail que rebota no puede frenar a los otros 93).
  */
 export async function enviarMail(m: Mail): Promise<ResultadoMail> {
-  const usuario = process.env.GMAIL_USER
-  const clave = process.env.GMAIL_APP_PASSWORD
-  if (!usuario || !clave) return { ok: false, error: 'Sin casilla de mail configurada' }
+  const cred = credenciales()
+  if (!cred) return { ok: false, error: 'Sin casilla de mail configurada' }
+  const { usuario, clave } = cred
 
   try {
     await obtenerTransporte(usuario, clave).sendMail({

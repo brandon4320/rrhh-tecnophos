@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { CheckCircle, EnvelopeSimple, PencilSimple, Warning, WarningCircle } from '@phosphor-icons/react'
+import { Button } from '@/components/ui/button'
 import { Monograma } from '@/components/ui/monograma'
 import { coincide } from '@/lib/texto'
 import { mensajeError } from '@/lib/errores'
@@ -75,6 +76,7 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
   const [progreso, setProgreso] = useState<{ hechos: number; total: number } | null>(null)
   // A quién se le está editando el mail/CUIL.
   const [editando, setEditando] = useState<Candidato | null>(null)
+  const [probando, setProbando] = useState(false)
 
   const nums = useMemo(() => resumen(candidatos), [candidatos])
   const enviando = progreso !== null
@@ -122,6 +124,50 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
       else s.add(id)
       return s
     })
+  }
+
+  /**
+   * Prueba el canal de mails contra Gmail sin mandarle nada a nadie. Es un
+   * diagnóstico, no un envío: ninguna fila de `recibo_mails`, ningún token,
+   * ningún empleado.
+   *
+   * ★ Prueba el canal ENTERO, no solo la casilla. El envío necesita las dos
+   *   cosas —la casilla Y la dirección pública— y corta con 503 si falta
+   *   cualquiera de las dos. Un verde que mire solo a Gmail dejaría apretar
+   *   Enviar a 94 personas para enterarse recién ahí de que faltaba la URL,
+   *   que es justo lo que este botón viene a evitar.
+   *
+   * Cada intento es un login contra Gmail: si la clave está mal, repetirlo
+   * muchas veces seguidas puede hacer que Google bloquee la cuenta por un
+   * rato. Se aprieta para confirmar un cambio, no en loop.
+   */
+  async function probar() {
+    setProbando(true)
+    try {
+      const res = await fetch('/api/recibos/probar-casilla', { method: 'POST' })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(json?.error ?? `El servidor respondió ${res.status}`)
+      if (!json) throw new Error('El servidor contestó algo que no se entiende.')
+
+      // El error de Gmail va entero y queda un rato largo: es lo único que
+      // dice qué hay que corregir, y es largo.
+      if (!json.ok) {
+        toast.error('Gmail no aceptó la casilla.', { description: json.error, duration: 15_000 })
+      } else if (!json.url) {
+        toast.warning('La casilla anda, pero falta la dirección pública del sistema.', {
+          description: 'Sin NEXT_PUBLIC_APP_URL el envío corta igual: los links del mail no se pueden armar.',
+          duration: 15_000,
+        })
+      } else {
+        toast.success('El envío está listo.', {
+          description: `Manda desde ${json.casilla} y los links van a ${json.url}.`,
+        })
+      }
+    } catch (e) {
+      toast.error(mensajeError(e, 'probar la casilla'))
+    } finally {
+      setProbando(false)
+    }
   }
 
   async function enviar() {
@@ -174,7 +220,13 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
 
   return (
     <div className="space-y-4 px-4 pt-2 pb-28 md:px-7 md:pt-5">
-      <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Firmas de recibos</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Firmas de recibos</h1>
+        <Button variant="outline" onClick={probar} disabled={probando || enviando}>
+          <EnvelopeSimple size={16} aria-hidden />
+          {probando ? 'Probando…' : 'Probar la casilla'}
+        </Button>
+      </div>
 
       {!canal && (
         <div className="flex items-start gap-2.5 rounded-xl border border-warning-subtle bg-warning-subtle px-4 py-2.5 text-sm text-warning-text">
