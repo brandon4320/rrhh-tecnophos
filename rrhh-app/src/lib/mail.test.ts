@@ -67,6 +67,15 @@ describe('hayCanalMail', () => {
     expect(largoClave()).toBe(0)
   })
 
+  it('el largo no depende de GMAIL_USER', () => {
+    // Si saliera de `credenciales()`, sin usuario diría 0 teniendo la clave
+    // cargada, y mandaría a corregir la variable que estaba bien.
+    delete process.env.GMAIL_USER
+    process.env.GMAIL_APP_PASSWORD = 'abcdefghijklmnop'
+    expect(hayCanalMail()).toBe(false)
+    expect(largoClave()).toBe(16)
+  })
+
   it('sin variables, no hay canal', () => {
     delete process.env.GMAIL_USER
     delete process.env.GMAIL_APP_PASSWORD

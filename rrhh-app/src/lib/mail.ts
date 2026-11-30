@@ -92,9 +92,14 @@ export function casillaMail(): string | null {
  * no mide 16 separa en el acto "está mal escrita" de "está bien escrita pero
  * revocada" — que se arreglan en lugares distintos. Un número no reconstruye
  * una clave de 16 letras.
+ *
+ * ★ Mira la variable sola, NO `credenciales()`: esa devuelve null si falta
+ *   cualquiera de las dos, así que con GMAIL_USER ausente diría "una clave de
+ *   0 caracteres" teniéndola cargada, y mandaría a corregir la que estaba
+ *   bien. El largo de la clave no depende del usuario.
  */
 export function largoClave(): number {
-  return credenciales()?.clave.length ?? 0
+  return limpiarClave(process.env.GMAIL_APP_PASSWORD).length
 }
 
 /**
