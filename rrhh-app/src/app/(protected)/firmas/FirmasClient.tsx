@@ -3,13 +3,14 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CheckCircle, EnvelopeSimple, Warning, WarningCircle } from '@phosphor-icons/react'
+import { CheckCircle, EnvelopeSimple, PencilSimple, Warning, WarningCircle } from '@phosphor-icons/react'
 import { Monograma } from '@/components/ui/monograma'
 import { coincide } from '@/lib/texto'
 import { mensajeError } from '@/lib/errores'
 import { nombreDePila } from '@/modules/recibos/reglas'
 import { puedeRecibir, resumen, TANDA, type Candidato } from '@/modules/recibos/onboarding-servidor'
 import { cn } from '@/lib/utils'
+import ContactoHoja from './ContactoHoja'
 
 /**
  * El mail de onboarding de la firma: a quién se le mandó, quién ya dejó su
@@ -72,6 +73,8 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
   const [elegidos, setElegidos] = useState<Set<string>>(new Set())
   const [confirmando, setConfirmando] = useState(false)
   const [progreso, setProgreso] = useState<{ hechos: number; total: number } | null>(null)
+  // A quién se le está editando el mail/CUIL.
+  const [editando, setEditando] = useState<Candidato | null>(null)
 
   const nums = useMemo(() => resumen(candidatos), [candidatos])
   const enviando = progreso !== null
@@ -240,6 +243,7 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
               <th className="px-3 py-3">Empresa</th>
               <th className="px-3 py-3">Mail</th>
               <th className="px-3 py-3">Estado</th>
+              <th className="w-10 px-3 py-3"><span className="sr-only">Editar</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -273,12 +277,23 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
                     <Pastilla estado={estado} />
                     {estado === 'error' && <p className="mt-1 text-xs text-muted-foreground">{c.error}</p>}
                   </td>
+                  <td className="px-3 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setEditando(c)}
+                      disabled={enviando}
+                      aria-label={`Editar el mail y el CUIL de ${nombreCompleto(c)}`}
+                      className="inline-flex size-8 items-center justify-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                    >
+                      <PencilSimple size={16} />
+                    </button>
+                  </td>
                 </tr>
               )
             })}
             {visibles.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">
                   No hay nadie con ese filtro.
                 </td>
               </tr>
@@ -362,6 +377,20 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
             )}
           </div>
         </div>
+      )}
+
+      {editando && (
+        <ContactoHoja
+          persona={editando}
+          onCerrar={() => setEditando(null)}
+          onGuardado={() => {
+            setEditando(null)
+            // La lista viene del server (la página es force-dynamic), así que
+            // el refresh la vuelve a traer con el dato nuevo: los contadores y
+            // los filtros se recalculan solos.
+            router.refresh()
+          }}
+        />
       )}
     </div>
   )
