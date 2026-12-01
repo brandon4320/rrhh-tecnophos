@@ -229,6 +229,26 @@
   .foto-thumb { width: 104px; height: 78px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
   .foto-estado { color: var(--ink-3); font-size: 13px; }
   .primary.sup { background: var(--ocu); }
+  /* desinsectación */
+  .des-prod { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .des-prod .full { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-end; }
+  .des-prod .full > div { flex: 1; min-width: 0; }
+  .des-prod label { font-size: 13px; margin-bottom: 4px; color: var(--ink-2); }
+  .des-ref { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; padding: 12px 14px; }
+  .des-ref b { color: var(--ink); }
+  .des-sector { margin-top: 14px; padding: 6px 16px; }
+  .des-sector h3 { font-size: 16px; padding: 10px 0 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .des-sector h3 span { font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .des-lugar { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .des-lugar .nom { font-weight: 600; font-size: 15px; }
+  .des-ctrl { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .des-grp { display: flex; gap: 6px; align-items: center; }
+  .des-grp .rot { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-right: 2px; }
+  .des-grp .chip { padding: 7px 11px; font-size: 14px; min-width: 44px; }
+  .des-grp .chip.on.v-bad { background: var(--bad); border-color: var(--bad); }
+  .des-grp .chip.on.v-warn { background: var(--warn); border-color: var(--warn); }
+  .des-grp .chip.on.v-ok { background: var(--ok); border-color: var(--ok); }
+  .des-lugar.hecho .nom::after { content: ' ✓'; color: var(--ok); }
   /* informe */
   .inf-wrap { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow-x: auto; }
   .inf-wrap svg { display: block; width: 100%; height: auto; }
@@ -370,6 +390,11 @@
         <span><span class="t">Monitoreo de trampas UV</span><br><span class="s">Equipos, placas adherentes y recuento de insectos</span></span>
         <span class="arrow">›</span>
       </button>
+      <button class="big-btn" id="btnMenuDes" style="display:none" onclick="abrirDesinsectacion()">
+        <span class="icon" style="background:var(--warn-soft); color:var(--warn)">🐜</span>
+        <span><span class="t">Desinsectación</span><br><span class="s" id="menuDesSub">Planilla quincenal por sector</span></span>
+        <span class="arrow">›</span>
+      </button>
       <button class="big-btn" id="btnMenuJaulas" style="display:none" onclick="abrirJaulas()">
         <span class="icon" style="background:var(--cap-soft); color:var(--cap)">▦</span>
         <span><span class="t">Jaulas</span><br><span class="s" id="menuJaulasSub">Roedores o palomas</span></span>
@@ -503,6 +528,31 @@
     <button class="backlink" onclick="go('scr-menu')">‹ Volver (no se guarda)</button>
   </section>
 
+  <section class="screen" id="scr-desin">
+    <div class="screen-head">
+      <div class="eyebrow" id="desEyebrow">Desinsectación</div>
+      <h1>Desinsectación</h1>
+      <p class="lead">Frecuencia quincenal. Cargá los productos que usaste y completá cada lugar trabajado.</p>
+    </div>
+    <div class="section-title"><h2>Productos utilizados</h2></div>
+    <div class="stack" id="desProductos"></div>
+    <datalist id="desProdLista"></datalist>
+    <button class="ghost" style="margin-top:10px" onclick="agregarProductoDes()">+ Agregar otro producto</button>
+    <div class="section-title"><h2>Relevamiento por sector</h2><span id="desCount"></span></div>
+    <div class="card des-ref"><b>Infestación:</b> MI muy infestado · MO moderado · NO sin infestación<br><b>Limpieza:</b> B bueno · R regular · D deficiente</div>
+    <button class="ghost" style="margin-top:12px" onclick="desMarcarRestantes()">Completar los lugares vacíos como “NO · B · Realizado”</button>
+    <div id="desSectores"></div>
+    <div style="margin-top:16px">
+      <label for="desObs">Observaciones y propuestas de mejora</label>
+      <textarea id="desObs" placeholder="Novedades de la aplicación, sectores con infestación, mejoras de limpieza sugeridas…"></textarea>
+    </div>
+    <p class="field-err" id="desError"></p>
+    <div class="stack" style="margin-top:16px">
+      <button class="primary" onclick="guardarDesinsectacion()">Guardar desinsectación</button>
+    </div>
+    <button class="backlink" onclick="confirmar('¿Salir sin guardar?', 'Lo que cargaste en esta planilla se pierde.', () => go('scr-menu'), 'Salir')">‹ Volver (no se guarda)</button>
+  </section>
+
   <section class="screen" id="scr-palomas">
     <div class="screen-head">
       <div class="eyebrow" id="palomasEyebrow">Palomas</div>
@@ -586,6 +636,7 @@
       <button class="chip" data-f="desrat" onclick="filtrarHist(this)">Desratización</button>
       <button class="chip" data-f="orden" onclick="filtrarHist(this)">Órdenes</button>
       <button class="chip" data-f="uvm" onclick="filtrarHist(this)">Trampas UV</button>
+      <button class="chip" data-f="des" onclick="filtrarHist(this)">Desinsectación</button>
       <button class="chip" data-f="pal" onclick="filtrarHist(this)">Palomas</button>
     </div>
     <div class="stack" id="histList"></div>
@@ -946,6 +997,7 @@ function migrar(db) {
   if (!db.ordenes) db.ordenes = [];
   if (!db.monitoreos) db.monitoreos = [];
   if (!db.palomas) db.palomas = [];
+  if (!db.desinsectaciones) db.desinsectaciones = [];
   if (!db.sectores) db.sectores = [];
   if (!db.seqOrden) db.seqOrden = {};
   if (!db.config) db.config = { gasUrl: '', mailDestino: '', waNumero: '', adminPin: '1234' };
@@ -1188,6 +1240,15 @@ function renderMenu() {
   $('menuPlanta').textContent = plantaActual ? plantaActual.nombre : '';
   const modelo = modeloPara(plantaActual ? plantaActual.nombre : '');
   $('btnMenuUV').style.display = modelo.monitoreoUV ? 'flex' : 'none';
+  // Desinsectación: siempre visible en las plantas que la tienen; el
+  // operario la hace cuando toca (quincenal). Se muestra la última de esta tablet.
+  $('btnMenuDes').style.display = modelo.desinsectacion ? 'flex' : 'none';
+  if (modelo.desinsectacion) {
+    const ult = (DB.desinsectaciones || []).find(d => d.plantaId === plantaActual.id || d.plantaNombre === plantaActual.nombre);
+    const dias = ult ? Math.floor((Date.now() - new Date(ult.fecha)) / 86400000) : null;
+    $('menuDesSub').textContent = 'Planilla ' + modelo.desinsectacion.frecuencia.toLowerCase() + ' por sector'
+      + (ult ? ` · última: ${fFecha(ult.fecha)}${dias >= 14 ? ' (ya corresponde)' : ''}` : '');
+  }
   const sjMenu = sectorJaulasDe(plantaActual);
   $('btnMenuJaulas').style.display = (modelo.palomas || sjMenu) ? 'flex' : 'none';
   $('menuJaulasSub').textContent = sjMenu && modelo.palomas ? 'Roedores o palomas' : (sjMenu ? 'Jaulas para roedores' : 'Registro de palomas');
@@ -1664,6 +1725,181 @@ function guardarPalomas() {
   goListo(p, 'palomas');
 }
 
+/* ============ desinsectación (planilla quincenal por sector) ============ */
+// La lista de sectores y lugares sale del modelo de la planta (CERT_MODELOS)
+// y se copia entera en cada registro: la planilla del mail se arma solo con
+// lo que trae el registro.
+let desDatos = null;   // { productos: [{producto, dosis, lote, venc}], lugares: { 's-l': {inf, limp, hecho} } }
+const DES_INF = [['MI', 'v-bad'], ['MO', 'v-warn'], ['NO', 'v-ok']];
+const DES_LIMP = [['B', 'v-ok'], ['R', 'v-warn'], ['D', 'v-bad']];
+
+function abrirDesinsectacion() {
+  const modelo = modeloPara(plantaActual ? plantaActual.nombre : '');
+  if (!modelo.desinsectacion) return;
+  desDatos = { productos: [{ producto: '', dosis: '', lote: '', venc: '' }], lugares: {} };
+  $('desEyebrow').textContent = plantaActual.nombre + ' · ' + fFecha(hoyISO()) + ' · ' + modelo.desinsectacion.frecuencia.toLowerCase();
+  $('desObs').value = '';
+  $('desError').style.display = 'none';
+  // productos usados antes (para elegirlos de la lista y completar dosis/lote/vencimiento)
+  const dl = $('desProdLista'); dl.innerHTML = '';
+  Object.keys(productosDesUsados()).forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  renderProductosDes();
+  renderLugaresDes();
+  go('scr-desin');
+  window.scrollTo(0, 0);
+}
+
+function productosDesUsados() {
+  const out = {};
+  (DB.desinsectaciones || []).slice().reverse().forEach(d => (d.productos || []).forEach(p => { if (p.producto) out[p.producto] = p; }));
+  return out;
+}
+
+function renderProductosDes() {
+  const cont = $('desProductos'); cont.innerHTML = '';
+  desDatos.productos.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'card des-prod';
+    card.innerHTML = `
+      <div class="full"><div><label for="desProd${i}">Producto ${i + 1}</label><input type="text" id="desProd${i}" list="desProdLista" placeholder="Nombre del insecticida" value="${esc(p.producto)}"></div>
+        ${desDatos.productos.length > 1 ? `<button class="mini-btn rojo" type="button" data-quitar="${i}">Quitar</button>` : ''}</div>
+      <div><label for="desDosis${i}">Dosis</label><input type="text" id="desDosis${i}" placeholder="Ej.: 20 ml / 10 l" value="${esc(p.dosis)}"></div>
+      <div><label for="desLote${i}">N° de lote</label><input type="text" id="desLote${i}" value="${esc(p.lote)}"></div>
+      <div><label for="desVenc${i}">Vencimiento</label><input type="text" id="desVenc${i}" placeholder="MM/AAAA" value="${esc(p.venc)}"></div>`;
+    const campos = { producto: 'desProd', dosis: 'desDosis', lote: 'desLote', venc: 'desVenc' };
+    Object.keys(campos).forEach(k => {
+      card.querySelector('#' + campos[k] + i).addEventListener('input', ev => { desDatos.productos[i][k] = ev.target.value; });
+    });
+    // al elegir un producto ya usado, completa lo que esté vacío con lo de la última vez
+    card.querySelector('#desProd' + i).addEventListener('change', ev => {
+      const prev = productosDesUsados()[ev.target.value.trim()];
+      if (!prev) return;
+      ['dosis', 'lote', 'venc'].forEach(k => {
+        if (!desDatos.productos[i][k] && prev[k]) { desDatos.productos[i][k] = prev[k]; card.querySelector('#' + campos[k] + i).value = prev[k]; }
+      });
+    });
+    const q = card.querySelector('[data-quitar]');
+    if (q) q.onclick = () => { desDatos.productos.splice(i, 1); renderProductosDes(); };
+    cont.appendChild(card);
+  });
+}
+
+function agregarProductoDes() {
+  desDatos.productos.push({ producto: '', dosis: '', lote: '', venc: '' });
+  renderProductosDes();
+  const ult = $('desProd' + (desDatos.productos.length - 1));
+  if (ult) ult.focus();
+}
+
+function renderLugaresDes() {
+  const modelo = modeloPara(plantaActual.nombre);
+  const cont = $('desSectores'); cont.innerHTML = '';
+  let total = 0, hechos = 0;
+  modelo.desinsectacion.sectores.forEach((s, si) => {
+    const card = document.createElement('div');
+    card.className = 'card des-sector';
+    const hechosSec = s.lugares.filter((_, li) => (desDatos.lugares[si + '-' + li] || {}).hecho).length;
+    let h = `<h3>${esc(s.nombre)}<span>${hechosSec}/${s.lugares.length}</span></h3>`;
+    s.lugares.forEach((lug, li) => {
+      const k = si + '-' + li;
+      const d = desDatos.lugares[k] || {};
+      total++; if (d.hecho) hechos++;
+      const grupo = (campo, rot, ops) => `<div class="des-grp"><span class="rot">${rot}</span>${ops.map(([v, cls]) =>
+        `<button type="button" class="chip ${cls}${d[campo] === v ? ' on' : ''}" data-k="${k}" data-campo="${campo}" data-v="${v}" aria-pressed="${d[campo] === v}">${v}</button>`).join('')}</div>`;
+      h += `<div class="des-lugar${d.hecho ? ' hecho' : ''}">
+        <div class="nom">${esc(lug)}</div>
+        <div class="des-ctrl">
+          ${grupo('inf', 'Infest.', DES_INF)}
+          ${grupo('limp', 'Limpieza', DES_LIMP)}
+          <button type="button" class="chip${d.hecho ? ' on' : ''}" data-k="${k}" data-campo="hecho" aria-pressed="${!!d.hecho}">${d.hecho ? '✓ Realizado' : 'Realizado'}</button>
+        </div></div>`;
+    });
+    card.innerHTML = h;
+    cont.appendChild(card);
+  });
+  $('desCount').textContent = `${hechos}/${total} realizados`;
+}
+
+// un solo manejador para todos los botones de los lugares
+$('desSectores').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-k]');
+  if (!b || !desDatos) return;
+  const d = desDatos.lugares[b.dataset.k] || (desDatos.lugares[b.dataset.k] = {});
+  if (b.dataset.campo === 'hecho') d.hecho = !d.hecho;
+  else {
+    d[b.dataset.campo] = d[b.dataset.campo] === b.dataset.v ? '' : b.dataset.v;
+    if (d[b.dataset.campo]) d.hecho = true;   // si lo relevó, lo trabajó
+  }
+  const y = window.scrollY;
+  renderLugaresDes();
+  window.scrollTo(0, y);
+});
+
+function desMarcarRestantes() {
+  const modelo = modeloPara(plantaActual.nombre);
+  let n = 0;
+  modelo.desinsectacion.sectores.forEach((s, si) => s.lugares.forEach((_, li) => {
+    const k = si + '-' + li;
+    const d = desDatos.lugares[k] || (desDatos.lugares[k] = {});
+    if (!d.inf && !d.limp && !d.hecho) { d.inf = 'NO'; d.limp = 'B'; d.hecho = true; n++; }
+  }));
+  const y = window.scrollY;
+  renderLugaresDes();
+  window.scrollTo(0, y);
+  toast(n ? `${n} lugares completados como NO · B · Realizado` : 'No quedaban lugares vacíos');
+}
+
+function guardarDesinsectacion(forzar) {
+  const modelo = modeloPara(plantaActual.nombre);
+  const err = $('desError');
+  const productos = desDatos.productos
+    .map(p => ({ producto: p.producto.trim(), dosis: p.dosis.trim(), lote: p.lote.trim(), venc: p.venc.trim() }))
+    .filter(p => p.producto || p.dosis || p.lote || p.venc);
+  const sectores = modelo.desinsectacion.sectores.map((s, si) => ({
+    nombre: s.nombre,
+    lugares: s.lugares.map((lug, li) => {
+      const d = desDatos.lugares[si + '-' + li] || {};
+      return { lugar: lug, inf: d.inf || '', limp: d.limp || '', hecho: !!d.hecho };
+    }),
+  }));
+  const todos = [].concat(...sectores.map(s => s.lugares));
+  const incompletos = todos.filter(l => l.hecho && (!l.inf || !l.limp)).length;
+  let msg = '';
+  if (!productos.some(p => p.producto)) msg = 'Cargá al menos un producto utilizado.';
+  else if (productos.some(p => !p.producto)) msg = 'Hay un producto sin nombre: completalo o quitalo.';
+  else if (!todos.some(l => l.hecho)) msg = 'Marcá al menos un lugar como realizado.';
+  else if (incompletos) msg = `Hay ${incompletos} ${incompletos === 1 ? 'lugar realizado' : 'lugares realizados'} sin nivel de infestación o de limpieza.`;
+  if (msg) { err.textContent = msg; err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  const vacios = todos.filter(l => !l.hecho && !l.inf && !l.limp).length;
+  if (vacios && !forzar) {
+    confirmar(`Quedan ${vacios} lugares sin completar`, 'En la planilla salen en blanco. ¿Guardar igual?', () => guardarDesinsectacion(true), 'Guardar igual');
+    return;
+  }
+  const des = {
+    id: 'ds' + Date.now(),
+    fecha: hoyISO(),
+    operario,
+    plantaId: plantaActual.id,
+    plantaNombre: plantaActual.nombre,
+    frecuencia: modelo.desinsectacion.frecuencia,
+    productos,
+    sectores,
+    obs: $('desObs').value.trim(),
+  };
+  DB.desinsectaciones.unshift(des);
+  persistir();
+  abrirFirmas(des, 'desinsectacion');
+}
+
+function resumenDesinsectacion(d) {
+  const todos = [].concat(...(d.sectores || []).map(s => s.lugares));
+  const hechos = todos.filter(l => l.hecho).length;
+  const infest = todos.filter(l => l.inf === 'MI' || l.inf === 'MO').length;
+  const limp = todos.filter(l => l.limp === 'R' || l.limp === 'D').length;
+  return { total: todos.length, hechos, infest, limp };
+}
+
 function goListo(obj, tipo) {
   const firmado = !faltanFirmas(obj);
   const avisoFirmas = firmado ? '' : ' FALTAN LAS FIRMAS para poder enviarlo.';
@@ -1674,6 +1910,10 @@ function goListo(obj, tipo) {
   } else if (tipo === 'monitoreo') {
     $('listoTitle').textContent = 'Monitoreo guardado';
     $('listoSub').textContent = `Trampas UV · ${obj.plantaNombre} · ${fFecha(obj.fecha, true)} · reportó ${obj.operario}.` + avisoFirmas;
+  } else if (tipo === 'desinsectacion') {
+    const rd = resumenDesinsectacion(obj);
+    $('listoTitle').textContent = 'Desinsectación guardada';
+    $('listoSub').textContent = `${obj.plantaNombre} · ${rd.hechos}/${rd.total} lugares realizados · ${fFecha(obj.fecha, true)} · reportó ${obj.operario}.` + avisoFirmas;
   } else if (tipo === 'palomas') {
     $('listoTitle').textContent = 'Registro guardado';
     $('listoSub').textContent = `Palomas · ${obj.plantaNombre} · ${obj.capturadas > 0 ? obj.capturadas + ' capturadas' : 'sin capturas'} · reportó ${obj.operario}.`;
@@ -1681,8 +1921,8 @@ function goListo(obj, tipo) {
     $('listoTitle').textContent = obj.tipoTarea === 'jaulas' ? 'Recorrido de jaulas guardado' : 'Registro guardado';
     $('listoSub').textContent = `${obj.sectorNombre} · ${fFecha(obj.fecha, true)} · reportó ${obj.operario}. Quedó en el historial.` + avisoFirmas;
   }
-  const imprimir = { registro: imprimirRegistro, orden: imprimirOrden, monitoreo: imprimirMonitoreo }[tipo];
-  const compartir = { registro: compartirRegistro, orden: compartirOrden, monitoreo: compartirMonitoreo, palomas: compartirPalomas }[tipo];
+  const imprimir = { registro: imprimirRegistro, orden: imprimirOrden, monitoreo: imprimirMonitoreo, desinsectacion: imprimirDesinsectacion }[tipo];
+  const compartir = { registro: compartirRegistro, orden: compartirOrden, monitoreo: compartirMonitoreo, palomas: compartirPalomas, desinsectacion: compartirDesinsectacion }[tipo];
   const sinFirmas = tipo === 'palomas';
   $('listoInforme').onclick = () => abrirInforme(tipo, obj, 'scr-listo');
   $('listoMail').textContent = 'Enviar reporte por mail';
@@ -1737,8 +1977,9 @@ function abrirFirmas(obj, tipo) {
   pendienteFirma = { obj, tipo };
   $('firmaEyebrow').textContent = tipo === 'orden'
     ? 'Orden N° ' + obj.numero + ' · ' + obj.tipo
-    : (tipo === 'monitoreo' ? 'Monitoreo de trampas UV · ' + (obj.plantaNombre || '') : 'Desratización · ' + obj.sectorNombre);
-  if (tipo === 'monitoreo') {
+    : (tipo === 'monitoreo' ? 'Monitoreo de trampas UV · ' + (obj.plantaNombre || '')
+      : (tipo === 'desinsectacion' ? 'Desinsectación · ' + (obj.plantaNombre || '') : 'Desratización · ' + obj.sectorNombre));
+  if (tipo === 'monitoreo' || tipo === 'desinsectacion') {
     $('firmaTitOp').textContent = '1 · Firma del técnico aplicador';
     $('firmaTitSup').textContent = '2 · Firma del cliente';
     $('firmaLabelSup').textContent = 'Aclaración (nombre del cliente)';
@@ -1862,11 +2103,13 @@ function renderHistorial() {
   if (f === 'todo' || f === 'orden') DB.ordenes.forEach(o => items.push({ tipo: 'orden', fecha: o.fecha, obj: o }));
   if (f === 'todo' || f === 'uvm') (DB.monitoreos || []).forEach(m => items.push({ tipo: 'monitoreo', fecha: m.fecha, obj: m }));
   if (f === 'todo' || f === 'pal') (DB.palomas || []).forEach(p => items.push({ tipo: 'palomas', fecha: p.fecha, obj: p }));
+  if (f === 'todo' || f === 'des') (DB.desinsectaciones || []).forEach(d => items.push({ tipo: 'desinsectacion', fecha: d.fecha, obj: d }));
   items.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
   const partes = [`${DB.registros.length} desratizaciones`, `${DB.ordenes.length} órdenes`];
   if ((DB.monitoreos || []).length) partes.push(`${DB.monitoreos.length} monitoreos UV`);
   if ((DB.palomas || []).length) partes.push(`${DB.palomas.length} de palomas`);
+  if ((DB.desinsectaciones || []).length) partes.push(`${DB.desinsectaciones.length} desinsectaciones`);
   $('histResumen').textContent = partes.join(' · ');
   const list = $('histList'); list.innerHTML = '';
   if (!items.length) { list.innerHTML = '<p class="lead">Todavía no hay registros guardados.</p>'; return; }
@@ -1899,6 +2142,14 @@ function renderHistorial() {
         <span class="hist-tit">${esc(m.plantaNombre)}</span>
         <span class="hist-sub">${Object.keys(m.equipos).length}/${m.ubicaciones.length} equipos · ${insectos} insectos · ${esc(m.operario)}${faltanFirmas(m) ? ' · ✍ sin firmas' : ''}${m.enviado ? ' · ✉ enviado' : ''}</span>`;
       b.onclick = () => abrirDetalleMonitoreo(m);
+    } else if (it.tipo === 'desinsectacion') {
+      const d = it.obj;
+      const rd = resumenDesinsectacion(d);
+      b.innerHTML = `
+        <span class="hist-top"><span class="badge desrat" style="background:var(--warn-soft); color:var(--warn)">DESINSECTACIÓN</span><span class="hist-fecha">${fFecha(d.fecha, true)}</span></span>
+        <span class="hist-tit">${esc(d.plantaNombre)}</span>
+        <span class="hist-sub">${rd.hechos}/${rd.total} lugares realizados${rd.infest ? ' · ' + rd.infest + ' con infestación' : ''} · ${esc(d.operario)}${faltanFirmas(d) ? ' · ✍ sin firmas' : ''}${d.enviado ? ' · ✉ enviado' : ''}</span>`;
+      b.onclick = () => abrirDetalleDesinsectacion(d);
     } else {
       const p = it.obj;
       b.innerHTML = `
@@ -1935,6 +2186,41 @@ function abrirDetalleMonitoreo(m) {
   $('detBorrar').onclick = () => pedirPin(() => confirmar('¿Eliminar este monitoreo?', 'Se borra de la tablet y no se puede recuperar.', () => {
     DB.monitoreos = DB.monitoreos.filter(x => x.id !== m.id);
     persistir(); renderHistorial(); go('scr-historial'); toast('Monitoreo eliminado');
+  }, 'Eliminar'));
+  go('scr-detalle');
+}
+
+function abrirDetalleDesinsectacion(d) {
+  detalleActual = { tipo: 'desinsectacion', obj: d };
+  const rd = resumenDesinsectacion(d);
+  $('detEyebrow').textContent = d.plantaNombre + ' · Desinsectación · ' + fFecha(d.fecha, true);
+  $('detInforme').onclick = () => abrirInforme('desinsectacion', d, 'detalle');
+  $('detTitle').textContent = `Desinsectación · ${rd.hechos}/${rd.total} lugares`;
+  $('detSub').textContent = 'Reportó ' + d.operario + (d.enviado ? ' · ✉ enviado por mail el ' + fFecha(d.enviado, true) : '');
+  $('detMail').textContent = d.enviado ? 'Reenviar por mail' : 'Enviar reporte por mail';
+  $('detMail').onclick = ev => enviarReporte('desinsectacion', d, ev.currentTarget);
+  let html = '<div class="card">';
+  (d.productos || []).forEach(p => {
+    html += `<div class="sum-row"><span class="pill">${esc(p.producto)}</span><span style="font-size:14px; color:var(--ink-2); text-align:right">${esc([p.dosis, p.lote ? 'lote ' + p.lote : '', p.venc ? 'vence ' + p.venc : ''].filter(Boolean).join(' · '))}</span></div>`;
+  });
+  html += '</div>';
+  (d.sectores || []).forEach(s => {
+    html += `<div class="card" style="margin-top:12px"><b>${esc(s.nombre)}</b>`;
+    s.lugares.forEach(l => {
+      html += `<div class="sum-row"><span style="font-size:14.5px">${esc(l.lugar)}</span><span style="font-size:14px; color:var(--ink-2); text-align:right; white-space:nowrap; padding-left:10px">${l.hecho || l.inf || l.limp ? esc([l.inf, l.limp].filter(Boolean).join(' · ')) + (l.hecho ? ' · ✓' : ' · no realizado') : '—'}</span></div>`;
+    });
+    html += '</div>';
+  });
+  if (d.obs) html += `<div class="card" style="margin-top:12px"><b>Observaciones:</b><p style="color:var(--ink-2); margin-top:4px">${esc(d.obs)}</p></div>`;
+  html += bloqueFirmasDetalle(d);
+  $('detBody').innerHTML = html;
+  agregarBotonFirmar(d, 'desinsectacion');
+  $('detCompartir').onclick = () => conGuardiaDeFirmas(d, 'desinsectacion', () => compartirDesinsectacion(d));
+  $('detPdf').style.display = 'flex';
+  $('detPdf').onclick = () => conGuardiaDeFirmas(d, 'desinsectacion', () => imprimirDesinsectacion(d));
+  $('detBorrar').onclick = () => pedirPin(() => confirmar('¿Eliminar esta desinsectación?', 'Se borra de la tablet y no se puede recuperar.', () => {
+    DB.desinsectaciones = DB.desinsectaciones.filter(x => x.id !== d.id);
+    persistir(); renderHistorial(); go('scr-historial'); toast('Desinsectación eliminada');
   }, 'Eliminar'));
   go('scr-detalle');
 }
@@ -2163,6 +2449,25 @@ function textoPalomas(p) {
 }
 function compartirPalomas(p) { compartirTexto(textoPalomas(p)); }
 
+function textoDesinsectacion(d) {
+  const rd = resumenDesinsectacion(d);
+  const lineas = [
+    '*ADC SRL – Control de plagas*',
+    `*Desinsectación – ${d.plantaNombre}*`,
+    `${fFecha(d.fecha, true)} · reportó ${d.operario}` + (d.firmante ? ` · firmó ${d.firmante}` : ''),
+    '',
+    'Productos: ' + (d.productos || []).map(p => p.producto + (p.dosis ? ' (' + p.dosis + ')' : '')).join(', '),
+    `Lugares realizados: ${rd.hechos}/${rd.total}`,
+  ];
+  const nov = [].concat(...(d.sectores || []).map(s => s.lugares.filter(l => l.inf === 'MI' || l.inf === 'MO' || l.limp === 'R' || l.limp === 'D').map(l => `• ${s.nombre} – ${l.lugar}: ${[l.inf, l.limp].filter(Boolean).join(' · ')}`)));
+  if (nov.length) lineas.push('', 'Con novedad:', ...nov);
+  else lineas.push('Sin infestación y limpieza buena en todos los lugares relevados.');
+  if (d.obs) lineas.push('', 'Observaciones: ' + d.obs);
+  if (d.pdfUrl) lineas.push('', '📄 Planilla oficial (PDF): ' + d.pdfUrl);
+  return lineas.join('\n');
+}
+function compartirDesinsectacion(d) { compartirTexto(textoDesinsectacion(d)); }
+
 /* ============ envío automático por mail ============ */
 const CLAVE_ENVIO = 'adc-sw-2026-k7m3';
 // Dirección /exec del servicio de Google. Con esto, un celular nuevo solo
@@ -2284,6 +2589,21 @@ const CERT_MODELOS = [
       equipos: ['Molino Planta Baja', 'Molino - Primer piso', 'Molino - Segundo Piso', 'Molino - Tercer Piso', 'Depósito robot', 'Depósito Surgente'],
       numPlano: [1, 2, 3, 4, 6, 5],   // en el plano: UV 5 = Depósito insumos (Surgente), UV 6 = Depósito (robot)
     },
+    // Planilla de desinsectación (MIP, quincenal). Sectores y lugares tal cual
+    // la planilla oficial "Planilla de Desinsectación ADC SRL".
+    desinsectacion: {
+      frecuencia: 'QUINCENAL',
+      sectores: [
+        { nombre: 'Producto Terminado', lugares: ['Pisos, paredes y pasillos entre estibas con espacio ascensor'] },
+        { nombre: 'Molino', lugares: ['Subsuelo (paredes y pisos)', 'Planta baja: interior (paredes y pisos)', '1° Piso: paredes, piso y superficies sobre roscas',
+          '2° Piso: interior de sasores y bases', '2° Piso: silos cajon (4)', '2° Piso: (sasores) telarines de sasores',
+          '3° Piso: paredes, piso, superficie de equipos y sifones', 'Exterior de Molino y ductos de carga'] },
+        { nombre: 'Recepcion de cereal', lugares: ['Rejilla: paredes, piso y estructuras de conducción', 'Sala anexa a rejilla: paredes y piso', 'Silos: Pared exterior de los mismos'] },
+        { nombre: 'Planta de Almacenaje', lugares: ['Todos los pisos y paredes (accesibles)', 'Perimetro exterior'] },
+        { nombre: 'Sectores Varios', lugares: ['Sanitarios del personal (planta de agua)', 'Sanitarios del personal (planta baja administracion)', 'Deposito lindante con pañol',
+          'Silo (1) 25 TN', 'Silo (2) 25 TN', 'Silo 500 TN', 'Silo (1) 750 TN', 'Silo (2) 750 TN'] },
+      ],
+    },
     palomas: true },
   { match: ['millagro'], paraEmpresa: 'MILLAGRO S.A.', empresa: 'TECNOPHOS',
     mail: 'fcalvo@millagro.com.ar',
@@ -2330,6 +2650,7 @@ function modeloPara(plantaNombre) {
     pie: m.pie || null,
     monitoreoUV: monitoreoConExtras(m),
     palomas: !!m.palomas,
+    desinsectacion: m.desinsectacion || null,
     tuboLuminico: !!m.tuboLuminico,
     plano: m.plano || null,
     uvPlano: m.uvPlano || null,
@@ -2543,6 +2864,110 @@ function planillaMonitoreoUV(m) {
   </div>`;
 }
 
+// Planilla de desinsectación: réplica de la "Planilla de Desinsectación ADC SRL"
+// (colores, bloques y textos del original). Usa desFechaTxt, desFirmaOp,
+// desFirmaSup y desPie, que cada archivo define a su manera.
+// Escrita en JS viejo (var, sin flechas) para que sea igual en la app y en el servicio.
+function planillaDesinsectacion(d) {
+  var C = { osc: '#C1610C', med: '#E8934A', cla: '#FCE7D2', ref: '#F6B26B', txt: '#7A3B06', borde: '#B0733A', alt: '#FDF1E6' };
+  var pie = desPie(d) || { elaboro: '', reviso: '', aprobo: '', fecha: '' };
+  var f = 'font-family:Arial, Helvetica, sans-serif';
+  var banda = 'text-align:center; font-weight:700; padding:5px 4px; ' + f;
+  var bandaSec = banda + '; background:' + C.med + '; color:#fff; font-size:12.5px';
+  var cel = 'border:1px solid ' + C.borde + '; padding:4px 6px; font-size:10.5px; ' + f;
+  var th = cel + '; background:' + C.osc + '; color:#fff; font-weight:700; text-align:center';
+  var sub = cel + '; background:' + C.cla + '; color:' + C.txt + '; font-weight:700; text-align:center';
+  var tabla = 'width:100%; border-collapse:collapse; ' + f;
+  var negro = 'border:1.5px solid #000; padding:2px 6px; font-size:11px; text-align:center';
+  var i, j, s, l, fondo;
+
+  var prods = (d.productos || []).slice();
+  while (prods.length < 2) prods.push({ producto: '', dosis: '', lote: '', venc: '' });
+  var filasProd = '';
+  for (i = 0; i < prods.length; i++) {
+    fondo = i % 2 ? 'background:' + C.alt + ';' : '';
+    filasProd += '<tr>' +
+      '<td style="' + cel + '; ' + fondo + ' text-align:center; width:7%">' + (prods[i].producto ? (i + 1) : '') + '</td>' +
+      '<td style="' + cel + '; ' + fondo + ' width:35%">' + esc(prods[i].producto) + '</td>' +
+      '<td style="' + cel + '; ' + fondo + ' text-align:center; width:20%">' + esc(prods[i].dosis) + '</td>' +
+      '<td style="' + cel + '; ' + fondo + ' text-align:center; width:20%">' + esc(prods[i].lote) + '</td>' +
+      '<td style="' + cel + '; ' + fondo + ' text-align:center">' + esc(prods[i].venc) + '</td></tr>';
+  }
+
+  var codigo = cel + '; background:' + C.ref + '; color:#fff; font-weight:700; text-align:center; width:8%';
+  var refs = '<table style="' + tabla + '; margin-top:22px">' +
+    '<tr><td colspan="6" style="' + bandaSec + '">REFERENCIAS</td></tr>' +
+    '<tr><td colspan="3" style="' + sub + '">Nivel de Infestación</td><td colspan="3" style="' + sub + '">Nivel de Limpieza</td></tr>' +
+    '<tr><td style="' + codigo + '">MI</td><td style="' + cel + '">Muy Infestado</td><td style="' + codigo + '">MO</td><td style="' + cel + '">Moderado</td><td style="' + codigo + '">NO</td><td style="' + cel + '">Sin Infestación</td></tr>' +
+    '<tr><td style="' + codigo + '">B</td><td style="' + cel + '">Bueno</td><td style="' + codigo + '">R</td><td style="' + cel + '">Regular</td><td style="' + codigo + '">D</td><td style="' + cel + '">Deficiente</td></tr>' +
+    '</table>';
+
+  var filasRel = '';
+  var valor = cel + '; text-align:center; font-weight:700; width:12%';
+  for (i = 0; i < (d.sectores || []).length; i++) {
+    s = d.sectores[i];
+    for (j = 0; j < s.lugares.length; j++) {
+      l = s.lugares[j];
+      filasRel += '<tr>' +
+        (j === 0 ? '<td rowspan="' + s.lugares.length + '" style="' + cel + '; background:' + C.cla + '; font-weight:700; text-align:center; width:14%">' + esc(s.nombre) + '</td>' : '') +
+        '<td style="' + cel + '">' + esc(l.lugar) + '</td>' +
+        '<td style="' + valor + '">' + esc(l.inf || '') + '</td>' +
+        '<td style="' + valor + '">' + esc(l.limp || '') + '</td>' +
+        '<td style="' + valor + '; width:10%">' + (l.hecho ? 'X' : '') + '</td></tr>';
+    }
+  }
+
+  var fOp = desFirmaOp(d), fSup = desFirmaSup(d);
+  var img = function (src) { return src ? '<img src="' + src + '" alt="Firma" width="190" height="54" style="width:190px; height:54px">' : ''; };
+  var fecha = desFechaTxt(d.fecha);
+
+  return '<div style="padding:24px; ' + f + '; color:#000">' +
+    '<div style="' + banda + '; background:' + C.osc + '; color:#fff; font-size:17px">ADC SRL — CONTROL DE PLAGAS</div>' +
+    '<div style="' + banda + '; background:' + C.med + '; color:#fff; font-size:12.5px">Programa de Manejo Integrado de Plagas (MIP)</div>' +
+    '<div style="' + banda + '; background:' + C.cla + '; color:' + C.txt + '; font-size:14px">PLANILLA DE DESINSECTACIÓN</div>' +
+    '<table style="width:82%; margin:18px auto 20px; border-collapse:collapse; ' + f + '">' +
+      '<tr><td style="' + negro + '">' + esc(pie.fecha) + '</td><td style="' + negro + '">' + esc(pie.elaboro) + '</td><td style="' + negro + '">' + esc(pie.reviso) + '</td><td style="' + negro + '">' + esc(pie.aprobo) + '</td></tr>' +
+      '<tr><td style="' + negro + '; font-weight:700">Fecha de Elaboración</td><td style="' + negro + '; font-weight:700">Elaboró</td><td style="' + negro + '; font-weight:700">Revisó</td><td style="' + negro + '; font-weight:700">Aprobó</td></tr>' +
+    '</table>' +
+    '<table style="' + tabla + '; margin-bottom:22px; font-size:11.5px">' +
+      '<tr><td style="width:24%; font-weight:700; padding:4px 6px">Cliente:</td><td style="border:1px solid ' + C.borde + '; padding:4px 8px">' + esc(d.plantaNombre || '') + '</td></tr>' +
+      '<tr><td style="font-weight:700; padding:4px 6px">Planta / Sector:</td><td style="border:1px solid ' + C.borde + '; padding:4px 8px">' + '' + '</td></tr>' +
+      '<tr><td style="font-weight:700; padding:4px 6px">Fecha:</td><td style="border:1px solid ' + C.borde + '; padding:4px 8px">' + fecha + '</td></tr>' +
+      '<tr><td style="font-weight:700; padding:4px 6px">Frecuencia:</td><td style="border:1px solid ' + C.borde + '; padding:4px 8px">' + esc(d.frecuencia ? d.frecuencia.charAt(0) + d.frecuencia.slice(1).toLowerCase() : 'Quincenal') + '</td></tr>' +
+    '</table>' +
+    '<table style="' + tabla + '">' +
+      '<tr><td colspan="5" style="' + bandaSec + '">PRODUCTOS UTILIZADOS</td></tr>' +
+      '<tr><th style="' + th + '">N°</th><th style="' + th + '">Producto Utilizado</th><th style="' + th + '">Dosis</th><th style="' + th + '">N° de Lote</th><th style="' + th + '">Vencimiento</th></tr>' +
+      filasProd +
+    '</table>' +
+    refs +
+    '<table style="' + tabla + '; margin-top:22px">' +
+      '<tr><td colspan="5" style="' + bandaSec + '">RELEVAMIENTO POR SECTOR</td></tr>' +
+      '<tr><th style="' + th + '">Sector</th><th style="' + th + '">Lugares</th><th style="' + th + '">Infestación</th><th style="' + th + '">Limpieza</th><th style="' + th + '">Realizado</th></tr>' +
+      filasRel +
+    '</table>' +
+    '<div style="' + bandaSec + '; margin-top:22px">OBSERVACIONES Y PROPUESTAS DE MEJORA</div>' +
+    '<div style="border:1px solid ' + C.borde + '; min-height:110px; padding:8px 10px; font-size:11px; ' + f + '">' + esc(d.obs || '') + '</div>' +
+    '<table style="' + tabla + '; margin-top:26px">' +
+      '<tr><td style="' + sub + '; font-size:11px; width:50%">Firma Técnico Aplicador — ADC SRL</td><td style="' + sub + '; font-size:11px">Firma Cliente</td></tr>' +
+      '<tr><td style="border:1px solid ' + C.borde + '; height:80px; text-align:center; vertical-align:middle">' + img(fOp) + '</td>' +
+      '<td style="border:1px solid ' + C.borde + '; height:80px; text-align:center; vertical-align:middle">' + img(fSup) + '</td></tr>' +
+      '<tr><td style="padding:5px 6px 2px; font-size:10.5px">Aclaración: ' + esc(d.operario || '') + '</td><td style="padding:5px 6px 2px; font-size:10.5px">Aclaración: ' + esc(d.firmante || '') + '</td></tr>' +
+      '<tr><td style="padding:2px 6px; font-size:10.5px">Fecha: ' + (fOp ? fecha : '') + '</td><td style="padding:2px 6px; font-size:10.5px">Fecha: ' + (fSup ? fecha : '') + '</td></tr>' +
+    '</table>' +
+  '</div>';
+}
+
+function imprimirDesinsectacion(d) {
+  $('printArea').innerHTML = planillaDesinsectacion(d);
+  window.print();
+}
+// Ayudantes que usa planillaDesinsectacion (la misma función está en el servicio de Google).
+function desFechaTxt(iso) { return fFecha(iso); }
+function desFirmaOp(d) { return firmaOpDe(d); }
+function desFirmaSup(d) { return firmaSupDe(d); }
+function desPie(d) { return modeloPara(d.plantaNombre).pie; }
+
 function imprimirMonitoreo(m) {
   $('printArea').innerHTML = planillaMonitoreoUV(m);
   window.print();
@@ -2631,9 +3056,9 @@ function renderAjustes() {
   renderProductos();
   renderEstadoCentral();
 
-  const totReg = DB.registros.length + DB.ordenes.length + DB.monitoreos.length + DB.palomas.length;
+  const totReg = DB.registros.length + DB.ordenes.length + DB.monitoreos.length + DB.palomas.length + DB.desinsectaciones.length;
   $('pruebasResumenTxt').textContent = totReg
-    ? `Hoy hay ${DB.registros.length} desratizaciones, ${DB.ordenes.length} órdenes, ${DB.monitoreos.length} monitoreos y ${DB.palomas.length} registros de palomas en esta tablet.`
+    ? `Hoy hay ${DB.registros.length} desratizaciones, ${DB.ordenes.length} órdenes, ${DB.monitoreos.length} monitoreos, ${DB.desinsectaciones.length} desinsectaciones y ${DB.palomas.length} registros de palomas en esta tablet.`
     : 'No hay registros guardados en esta tablet.';
   $('ultimoRespaldoTxt').textContent = DB.ultimoRespaldo
     ? 'Última copia: ' + fFecha(DB.ultimoRespaldo, true)
@@ -2718,12 +3143,12 @@ function editarSector(idx) {
 /* Puesta en marcha: borra TODOS los reportes de la tablet (pruebas) y deja
    plantas, sectores, operarios y configuración. Solo desde Ajustes (PIN). */
 function borrarTodosLosRegistros() {
-  const total = DB.registros.length + DB.ordenes.length + DB.monitoreos.length + DB.palomas.length;
+  const total = DB.registros.length + DB.ordenes.length + DB.monitoreos.length + DB.palomas.length + DB.desinsectaciones.length;
   if (!total && !DB.borrador) { toast('No hay registros para borrar'); return; }
   confirmar('¿Borrar todos los registros?',
-    `Se eliminan de esta tablet ${total} reportes (desratizaciones, órdenes, monitoreos y palomas) y el borrador si lo hay. La numeración de órdenes vuelve a empezar. No se puede recuperar. Los mails y PDFs ya enviados no se tocan.`,
+    `Se eliminan de esta tablet ${total} reportes (desratizaciones, órdenes, monitoreos, desinsectaciones y palomas) y el borrador si lo hay. La numeración de órdenes vuelve a empezar. No se puede recuperar. Los mails y PDFs ya enviados no se tocan.`,
     () => {
-      DB.registros = []; DB.ordenes = []; DB.monitoreos = []; DB.palomas = [];
+      DB.registros = []; DB.ordenes = []; DB.monitoreos = []; DB.palomas = []; DB.desinsectaciones = [];
       DB.borrador = null; DB.seqOrden = {};
       persistir(); fotosBorrarTodas(); renderAjustes();
       toast('Registros borrados. La tablet quedó en limpio.');
@@ -3760,6 +4185,39 @@ async function informeMonitoreo(m, pdf) {
   return h;
 }
 
+async function informeDesinsectacion(d, pdf) {
+  const rd = resumenDesinsectacion(d);
+  let h = infCabecera('INFORME DE TAREA · SUPERVISIÓN', 'Desinsectación', `${d.plantaNombre} · frecuencia ${String(d.frecuencia || '').toLowerCase()}`,
+    [['Fecha', fFecha(d.fecha)], ['Hora', fHora(d.fecha)], ['Técnico', d.operario || ''], ['Firmó', d.firmante || (faltanFirmas(d) ? 'Sin firmar' : '—')]], empresaDe(d));
+  h += infKpis([
+    { v: `${rd.hechos}/${rd.total}`, l: 'Lugares realizados' },
+    { v: String(rd.infest), l: 'Con infestación', s: 'muy infestado o moderado', color: rd.infest ? HEX_ESTADO.C[0] : INF.ink },
+    { v: String(rd.limp), l: 'Limpieza a mejorar', s: 'regular o deficiente', color: rd.limp ? HEX_ESTADO.C[0] : INF.ink },
+    { v: String((d.productos || []).length), l: (d.productos || []).length === 1 ? 'Producto' : 'Productos' },
+  ]);
+  const th = `font-size:10.5px; letter-spacing:.5px; font-weight:700; color:${INF.ink3}; text-align:left; padding:8px 6px; border-bottom:1.5px solid ${INF.line}`;
+  const td = `padding:8px 6px; border-bottom:1px solid ${INF.line}; font-size:12.5px; color:${INF.ink}; vertical-align:top`;
+  h += infSeccion('Productos utilizados');
+  h += `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse; font-family:Arial, Helvetica, sans-serif; padding:0 14px"><tr><th style="${th}">PRODUCTO</th><th style="${th}">DOSIS</th><th style="${th}">LOTE</th><th style="${th}">VENCIMIENTO</th></tr>`;
+  (d.productos || []).forEach(p => { h += `<tr><td style="${td}; font-weight:700">${esc(p.producto)}</td><td style="${td}">${esc(p.dosis)}</td><td style="${td}">${esc(p.lote)}</td><td style="${td}">${esc(p.venc)}</td></tr>`; });
+  h += '</table>';
+  const colInf = { MI: HEX_ESTADO.N[0], MO: HEX_ESTADO.C[0], NO: HEX_ESTADO.B[0] };
+  const colLimp = { D: HEX_ESTADO.N[0], R: HEX_ESTADO.C[0], B: HEX_ESTADO.B[0] };
+  const nomInf = { MI: 'Muy infestado', MO: 'Moderado', NO: 'Sin infestación' };
+  const nomLimp = { B: 'Bueno', R: 'Regular', D: 'Deficiente' };
+  h += infSeccion('Lugar por lugar');
+  h += `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse; font-family:Arial, Helvetica, sans-serif; padding:0 14px"><tr><th style="${th}">SECTOR · LUGAR</th><th style="${th}">INFESTACIÓN</th><th style="${th}">LIMPIEZA</th><th style="${th}">REALIZADO</th></tr>`;
+  (d.sectores || []).forEach(s => s.lugares.forEach(l => {
+    h += `<tr><td style="${td}"><span style="color:${INF.ink3}; font-size:11px">${esc(s.nombre.toUpperCase())}</span><br>${esc(l.lugar)}</td>
+      <td style="${td}">${l.inf ? `<span style="color:${colInf[l.inf]}; font-weight:700">${esc(nomInf[l.inf] || l.inf)}</span>` : '—'}</td>
+      <td style="${td}">${l.limp ? `<span style="color:${colLimp[l.limp]}; font-weight:700">${esc(nomLimp[l.limp] || l.limp)}</span>` : '—'}</td>
+      <td style="${td}">${l.hecho ? `<span style="color:${HEX_ESTADO.B[0]}; font-weight:700">Sí</span>` : `<span style="color:${INF.ink3}">No</span>`}</td></tr>`;
+  }));
+  h += '</table>';
+  h += infObs('Observaciones y propuestas de mejora', d.obs);
+  return h;
+}
+
 async function informePalomas(p, pdf) {
   const plano = planoDePlanta(p.plantaNombre);
   let h = infCabecera('INFORME DE TAREA · SUPERVISIÓN', 'Jaulas para palomas', p.plantaNombre,
@@ -3786,6 +4244,7 @@ async function informeHTML(tipo, obj, modo) {
   let h;
   if (tipo === 'monitoreo') h = await informeMonitoreo(obj, pdf);
   else if (tipo === 'palomas') h = await informePalomas(obj, pdf);
+  else if (tipo === 'desinsectacion') h = await informeDesinsectacion(obj, pdf);
   else if (tipo === 'orden') h = await informeOrden(obj, pdf);
   else if (tipo === 'mensual') h = await informeMensual(obj, pdf);
   else h = await informeRegistro(obj, pdf);
@@ -3796,6 +4255,7 @@ function tituloInforme(tipo, obj) {
   if (tipo === 'mensual') return 'Resumen de ' + nombreMes(obj.mes);
   if (tipo === 'monitoreo') return 'Monitoreo de trampas UV';
   if (tipo === 'palomas') return 'Jaulas para palomas';
+  if (tipo === 'desinsectacion') return 'Desinsectación';
   if (tipo === 'orden') return 'Servicio esporádico N° ' + obj.numero;
   return obj.tipoTarea === 'jaulas' ? 'Jaulas para roedores' : 'Desratización';
 }
@@ -3820,7 +4280,7 @@ function volverDeInforme() {
   const v = informeActual ? informeActual.volver : 'scr-menu';
   if (v === 'detalle' && detalleActual) {
     const d = detalleActual;
-    ({ registro: abrirDetalleRegistro, orden: abrirDetalleOrden, monitoreo: abrirDetalleMonitoreo, palomas: abrirDetallePalomas })[d.tipo](d.obj);
+    ({ registro: abrirDetalleRegistro, orden: abrirDetalleOrden, monitoreo: abrirDetalleMonitoreo, palomas: abrirDetallePalomas, desinsectacion: abrirDetalleDesinsectacion })[d.tipo](d.obj);
   } else go(v);
 }
 function textoInforme(tipo, obj) {
@@ -3845,6 +4305,11 @@ function textoInforme(tipo, obj) {
     l.push(`🪰 ${ev.reduce((a, d) => a + insectosDe(d), 0)} insectos capturados`);
   } else if (tipo === 'palomas') {
     l.push(obj.capturadas ? `🕊 ${obj.capturadas} palomas capturadas` : 'Sin capturas de palomas.');
+  } else if (tipo === 'desinsectacion') {
+    const rd = resumenDesinsectacion(obj);
+    l.push(`✅ ${rd.hechos}/${rd.total} lugares realizados`);
+    l.push(rd.infest ? `⚠️ ${rd.infest} con infestación (MI/MO)` : 'Sin infestación en los lugares relevados.');
+    if (rd.limp) l.push(`🧹 ${rd.limp} con limpieza regular o deficiente`);
   } else {
     l.push(`${obj.tipo} · ${(obj.sectores || []).join(', ')}`);
   }
@@ -3874,7 +4339,7 @@ async function enviarInforme(btn) {
     const html = documentoInforme(await informeHTML(tipo, obj, 'pdf'), titulo);
     const cuerpoInforme = { clave: CLAVE_ENVIO, tipo: 'informe', nombre: titulo + '.pdf', html };
     // La planilla oficial también para el supervisor, aunque el mail a la planta no haya salido.
-    if (['registro', 'orden', 'monitoreo'].includes(tipo) && !obj.pdfUrl && !faltanFirmas(obj))
+    if (['registro', 'orden', 'monitoreo', 'desinsectacion'].includes(tipo) && !obj.pdfUrl && !faltanFirmas(obj))
       cuerpoInforme.planilla = { tipo, obj: await objetoParaEnvio(obj) };
     const res = await fetch(servicioUrl(), {
       method: 'POST',
@@ -4001,7 +4466,7 @@ async function subirConfig(todo) {
 }
 
 // ---------- tareas ----------
-const CLASES_SYNC = [['registros', 'registro'], ['ordenes', 'orden'], ['monitoreos', 'monitoreo'], ['palomas', 'palomas']];
+const CLASES_SYNC = [['registros', 'registro'], ['ordenes', 'orden'], ['monitoreos', 'monitoreo'], ['palomas', 'palomas'], ['desinsectaciones', 'desinsectacion']];
 function copiaCentral(o) {
   const c = Object.assign({}, o);
   c.firmas = { op: !!firmaOpDe(o), sup: !!firmaSupDe(o) };
@@ -4017,6 +4482,7 @@ function resumenCorto(clase, o) {
     }
     if (clase === 'monitoreo') return `${Object.keys(o.equipos || {}).length}/${(o.ubicaciones || []).length} equipos · ${Object.values(o.equipos || {}).reduce((a, d) => a + insectosDe(d), 0)} insectos`;
     if (clase === 'palomas') return o.capturadas ? `${o.capturadas} palomas capturadas` : 'Sin capturas';
+    if (clase === 'desinsectacion') { const rd = resumenDesinsectacion(o); return `${rd.hechos}/${rd.total} lugares · ${rd.infest} con infestación`; }
     return `${o.tipo || ''} · ${(o.sectores || []).join(', ')}`;
   } catch (e) { return ''; }
 }
@@ -4161,8 +4627,8 @@ async function datosCentrales(planta, desde, hasta) {
 }
 // Une lo del servicio con lo de esta tablet (lo local manda: puede ser más nuevo).
 function unirDatos(planta, items, desde, hasta) {
-  const de = { registro: 'registros', orden: 'ordenes', monitoreo: 'monitoreos', palomas: 'palomas' };
-  const out = { registros: [], ordenes: [], monitoreos: [], palomas: [] };
+  const de = { registro: 'registros', orden: 'ordenes', monitoreo: 'monitoreos', palomas: 'palomas', desinsectacion: 'desinsectaciones' };
+  const out = { registros: [], ordenes: [], monitoreos: [], palomas: [], desinsectaciones: [] };
   const vistos = new Set();
   const en = x => { const f = new Date(x.fecha); return f >= desde && (!hasta || f < hasta); };
   const dePlanta = x => x.plantaId === planta.id || (!x.plantaId && x.plantaNombre === planta.nombre);
