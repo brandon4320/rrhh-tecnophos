@@ -8,10 +8,12 @@ import { ListaEventos } from '@/components/arcor/ListaEventos'
 import { ProvinciasBarras } from '@/components/arcor/ProvinciasBarras'
 import { AccionesArcor } from '@/components/arcor/AccionesArcor'
 import { AutoRefresh } from '@/components/arcor/AutoRefresh'
+import { SelectorMes } from '@/components/arcor/SelectorMes'
 import { ENLACES_ARCOR } from '@/modules/arcor/enlaces'
-import { getAlertasAbiertas, getColasAbiertas, getEstados, getEventos, getResumenConAnterior } from '@/modules/arcor/queries'
+import { getAlertasAbiertas, getColasAbiertas, getEstados, getEventos, getMeses, getResumenConAnterior } from '@/modules/arcor/queries'
 import {
-  alertaSilencio, diasDelMes, evaluarSilencio, labelOrigen, mesActual, nivelCredito, severidadAEstado,
+  alertaSilencio, claveMes, diasDelMes, esMesValido, evaluarSilencio, labelOrigen, mesActual, nivelCredito, severidadAEstado,
+  tituloMes,
   type ColaAbierta,
 } from '@/modules/arcor/reglas'
 import type { EstadoClaude, EstadoHeartbeat, EstadoPublicaciones, EstadoWhatsapp } from '@/modules/arcor/tipos'
@@ -25,17 +27,30 @@ function arrastre(c: ColaAbierta): string | null {
   return `${c.anteriores} de meses anteriores${c.masViejo ? ` · el más viejo del ${fmtFechaAR(c.masViejo)}` : ''}`
 }
 
-export default async function ArcorResumenPage() {
+export default async function ArcorResumenPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  const sp = await searchParams
   const ahora = new Date()
-  const mes = mesActual(ahora)
-  const dia = Number(diaClaveAR(ahora).slice(8, 10))
-  const [estados, abiertas, comparacion, recientes, colas] = await Promise.all([
+  const actual = mesActual(ahora)
+  // `?mes=`: el bloque de contenedores puede mirar un mes cerrado (el 3/12, noviembre
+  // todavía se está terminando de facturar). Las colas y el estado no dependen del mes.
+  const mes = esMesValido(sp.mes) && claveMes(sp.mes) <= claveMes(actual) ? sp.mes : actual
+  const esActual = mes === actual
+  const hoyDia = Number(diaClaveAR(ahora).slice(8, 10))
+  // Mes cerrado: se compara entero contra el anterior entero.
+  const dia = esActual ? hoyDia : 31
+  const [estados, abiertas, comparacion, recientes, colas, meses] = await Promise.all([
     getEstados(),
     getAlertasAbiertas(),
     getResumenConAnterior(mes, dia),
     getEventos({ limit: 10, sinRuido: true }),
-    getColasAbiertas(mes),
+    getColasAbiertas(actual),
+    getMeses(ahora),
   ])
+  const opcionesMes = meses.map((m) => ({
+    key: m,
+    label: tituloMes(m),
+    href: m === actual ? '/arcor' : `/arcor?mes=${encodeURIComponent(m)}`,
+  }))
   const resumen = comparacion.actual
   const previo = comparacion.previo
   // Pendiente ARCOR y Revisar foto cuentan TODOS los meses: son colas de trabajo, no
@@ -156,15 +171,18 @@ export default async function ArcorResumenPage() {
                 Certificados con fecha en el mes (misma regla que la pestaña del Sheets). Pendientes y dudosas: de todos los meses.
               </p>
             </div>
-            <Link href={mesHref} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-              Ver tabla <ArrowRight className="size-3.5" strokeWidth={1.75} />
-            </Link>
+            <div className="flex items-center gap-3">
+              {opcionesMes.length > 1 && <SelectorMes opciones={opcionesMes} activo={mes} className="min-h-9 py-1.5" />}
+              <Link href={mesHref} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                Ver tabla <ArrowRight className="size-3.5" strokeWidth={1.75} />
+              </Link>
+            </div>
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4 sm:gap-x-0 sm:divide-x sm:divide-border">
             <div className="sm:pr-6">
               <p className="text-2xl leading-tight font-semibold tabular-nums">{resumen.total}</p>
-              <p className="text-sm text-muted-foreground">Total del mes</p>
+              <p className="text-sm text-muted-foreground">{esActual ? 'Total del mes' : 'Total del mes (cerrado)'}</p>
               <p className="text-xs text-muted-foreground">
                 {mesPrevioCompleto
                   ? `${previo.hastaDia} en todo ${nombrePrevio}`

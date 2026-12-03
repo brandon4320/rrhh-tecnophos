@@ -5,7 +5,7 @@ import { TablaContenedores } from '@/components/arcor/TablaContenedores'
 import { AccionesArcor } from '@/components/arcor/AccionesArcor'
 import { AutoRefresh } from '@/components/arcor/AutoRefresh'
 import { SelectorMes } from '@/components/arcor/SelectorMes'
-import { getContenedores, getMeses, getRevisarPendientes } from '@/modules/arcor/queries'
+import { getConteoPorLugar, getContenedores, getMeses, getRevisarPendientes } from '@/modules/arcor/queries'
 import {
   ESTADOS_CONTENEDOR, LUGARES, claveMes, esMesValido, mesActual, patronBusqueda, tituloLugar, tituloMes,
   type EstadoContenedor,
@@ -41,21 +41,22 @@ export default async function ArcorContenedoresPage({
   // Las colas, del más viejo al más nuevo: lo que más espera, arriba.
   const esCola = estado === 'pendiente_arcor' || estado === 'revisar_foto'
 
-  const [meses, { items, total }, dudosas] = await Promise.all([
+  const filtro = {
+    mes: todosLosMeses ? undefined : mes,
+    estado,
+    patron,
+    // Buscando, también aparecen los descartados (la fila dice "Descartado"): si no,
+    // un número que existe parecería no estar.
+    incluirDescartados: !!patron,
+  }
+  const [meses, { items, total }, dudosas, porLugar] = await Promise.all([
     getMeses(ahora),
-    getContenedores({
-      mes: todosLosMeses ? undefined : mes,
-      lugar,
-      estado,
-      patron,
-      // Buscando, también aparecen los descartados (la fila dice "Descartado"): si no,
-      // un número que existe parecería no estar.
-      incluirDescartados: !!patron,
-      ascendente: esCola,
-      limit: 1000,
-    }),
+    getContenedores({ ...filtro, lugar, ascendente: esCola, limit: 1000 }),
     getRevisarPendientes(),
+    // El contador de cada pestaña de provincia: mismo mes, estado y búsqueda que la tabla.
+    getConteoPorLugar(filtro),
   ])
+  const totalProvincias = LUGARES.reduce((s, l) => s + porLugar[l], 0)
   const opcionesMes = meses.includes(mes) ? meses : [mes, ...meses].sort((a, b) => claveMes(b) - claveMes(a))
 
   const href = (p: { mes?: string; lugar?: string | null; estado?: string | null; conBusqueda?: boolean }) => {
@@ -138,8 +139,8 @@ export default async function ArcorContenedoresPage({
         <Segmented
           active={lugar ?? 'todas'}
           tabs={[
-            { key: 'todas', label: 'Todas', href: href({ lugar: null }) },
-            ...LUGARES.map((l) => ({ key: l, label: tituloLugar(l), href: href({ lugar: l }) })),
+            { key: 'todas', label: `Todas · ${totalProvincias}`, href: href({ lugar: null }) },
+            ...LUGARES.map((l) => ({ key: l, label: `${tituloLugar(l)} · ${porLugar[l]}`, href: href({ lugar: l }) })),
           ]}
         />
         <Segmented
