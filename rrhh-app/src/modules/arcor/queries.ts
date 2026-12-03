@@ -8,9 +8,9 @@
 import { adb, contar, rows } from './db'
 import type { ContenedorRow, EventoRow, EstadoRow } from './tipos'
 import {
-  ESTADOS_ABIERTOS, TIPOS_RUIDO, mesActual, mesAnterior, mesDeFecha, mesesEntre, resumirAbiertos, resumirMes,
+  ESTADOS_ABIERTOS, LUGARES, TIPOS_RUIDO, mesActual, mesAnterior, mesDeFecha, mesesEntre, resumirAbiertos, resumirMes,
   totalHastaDia,
-  type ColaAbierta, type CursorEventos, type EstadoAbierto, type ResumenMes,
+  type ColaAbierta, type CursorEventos, type EstadoAbierto, type Lugar, type ResumenMes,
 } from './reglas'
 
 export type { ResumenMes } from './reglas'
@@ -115,7 +115,7 @@ export async function contarActividad(
 
 // ── Contenedores ──────────────────────────────────────────────────────────
 
-export async function getContenedores(opts: {
+export interface FiltroContenedores {
   /** Sin mes = todos los meses. */
   mes?: string
   lugar?: string
@@ -124,25 +124,50 @@ export async function getContenedores(opts: {
   patron?: string | null
   /** Sin estado elegido, los descartados quedan afuera salvo que se pidan. */
   incluirDescartados?: boolean
+}
+
+/** Aplica el filtro de la tabla de contenedores a una consulta (tabla y conteos usan el mismo). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function filtrarContenedores<Q extends { eq: any; neq: any; or: any }>(q: Q, f: FiltroContenedores): Q {
+  if (f.mes) q = q.eq('mes', f.mes)
+  if (f.lugar) q = q.eq('lugar', f.lugar)
+  if (f.estado) q = q.eq('estado', f.estado)
+  else if (!f.incluirDescartados) q = q.neq('estado', 'descartado')
+  if (f.patron) q = q.or(`contenedor.ilike.${f.patron},booking.ilike.${f.patron},oe.ilike.${f.patron}`)
+  return q
+}
+
+export async function getContenedores(opts: FiltroContenedores & {
   /** Más viejo primero (colas de pendientes). */
   ascendente?: boolean
   limit?: number
 } = {}): Promise<{ items: ContenedorRow[]; total: number }> {
   const db = await adb()
-  let q = db
+  const q = db
     .from('arcor_contenedores')
     .select('*', { count: 'exact' })
     .order('fecha', { ascending: !!opts.ascendente })
     .order('created_at', { ascending: !!opts.ascendente })
     .limit(opts.limit ?? 500)
-  if (opts.mes) q = q.eq('mes', opts.mes)
-  if (opts.lugar) q = q.eq('lugar', opts.lugar)
-  if (opts.estado) q = q.eq('estado', opts.estado)
-  else if (!opts.incluirDescartados) q = q.neq('estado', 'descartado')
-  if (opts.patron) q = q.or(`contenedor.ilike.${opts.patron},booking.ilike.${opts.patron},oe.ilike.${opts.patron}`)
-  const res = await q
+  const res = await filtrarContenedores(q, opts)
   const items = rows<ContenedorRow>(res)
   return { items, total: (res.count as number | null) ?? items.length }
+}
+
+/**
+ * Cuántos contenedores hay por provincia con el mismo filtro de la tabla (sin el de
+ * provincia): el contador de las pestañas. Un count por provincia en vez de traer las
+ * filas, para que "Todos los meses" no choque con el tope de 1000 de PostgREST.
+ */
+export async function getConteoPorLugar(f: Omit<FiltroContenedores, 'lugar'>): Promise<Record<Lugar, number>> {
+  const db = await adb()
+  const conteos = await Promise.all(
+    LUGARES.map(async (lugar) => {
+      const q = db.from('arcor_contenedores').select('id', { count: 'exact', head: true })
+      return [lugar, contar(await filtrarContenedores(q, { ...f, lugar }))] as const
+    })
+  )
+  return Object.fromEntries(conteos) as Record<Lugar, number>
 }
 
 /**

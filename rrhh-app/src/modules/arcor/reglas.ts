@@ -158,12 +158,13 @@ export function evaluarSilencio(
 
 export function resumenPorLugar(
   rows: { lugar: string; estado: string }[]
-): { lugar: Lugar; total: number; pendientes: number; revisar: number }[] {
+): { lugar: Lugar; total: number; cargados: number; pendientes: number; revisar: number }[] {
   return LUGARES.map((lugar) => {
     const propios = rows.filter((r) => r.lugar === lugar && r.estado !== 'descartado')
     return {
       lugar,
       total: propios.length,
+      cargados: propios.filter((r) => r.estado === 'encontrado').length,
       pendientes: propios.filter((r) => r.estado === 'pendiente_arcor').length,
       revisar: propios.filter((r) => r.estado === 'revisar_foto').length,
     }

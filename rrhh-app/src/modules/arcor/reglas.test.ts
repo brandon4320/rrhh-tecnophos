@@ -123,8 +123,8 @@ describe('resumenPorLugar', () => {
       { lugar: 'CORDOBA', estado: 'revisar_foto' },
       { lugar: 'CORDOBA', estado: 'descartado' },
     ])
-    expect(r.find((x) => x.lugar === 'BUENOS AIRES')).toMatchObject({ total: 2, pendientes: 1, revisar: 0 })
-    expect(r.find((x) => x.lugar === 'CORDOBA')).toMatchObject({ total: 1, revisar: 1 })
+    expect(r.find((x) => x.lugar === 'BUENOS AIRES')).toMatchObject({ total: 2, cargados: 1, pendientes: 1, revisar: 0 })
+    expect(r.find((x) => x.lugar === 'CORDOBA')).toMatchObject({ total: 1, cargados: 0, revisar: 1 })
     expect(r.find((x) => x.lugar === 'MENDOZA')).toMatchObject({ total: 0 })
   })
 })
