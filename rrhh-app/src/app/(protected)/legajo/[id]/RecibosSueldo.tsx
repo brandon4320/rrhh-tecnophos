@@ -234,16 +234,13 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
                         <EstadoFirma recibo={r} />
-                        {r.firmado_path && (
-                          <button onClick={() => handleVer(r.firmado_path!)} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                            Firmado <ExternalLink className="size-3" strokeWidth={2} />
-                          </button>
-                        )}
+                        {/* Firmado → el firmado; si no, el que vino de Jaque. El original
+                            sin firma sigue en R2 (no se toca), pero acá no hace falta. */}
                         <button
-                          onClick={() => handleVer(r.path)}
-                          className={`inline-flex items-center gap-1 text-xs font-medium hover:underline ${r.firmado_path ? 'text-muted-foreground' : 'text-primary'}`}
+                          onClick={() => handleVer(r.firmado_path || r.path)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                         >
-                          {r.firmado_path ? 'Original' : 'Ver'} <ExternalLink className="size-3" strokeWidth={2} />
+                          Ver <ExternalLink className="size-3" strokeWidth={2} />
                         </button>
                         {canEdit && (
                           <button
