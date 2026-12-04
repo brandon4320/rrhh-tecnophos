@@ -118,7 +118,7 @@ export async function candidatosOnboarding(
   for (const m of mails.data) {
     if (m.estado === 'enviado') {
       if (!enviado.has(m.empleado_id)) enviado.set(m.empleado_id, { at: m.created_at, destinatario: m.destinatario })
-    } else if (!fallo.has(m.empleado_id)) {
+    } else if (!fallo.has(m.empleado_id) && m.error !== BAJA_POR_CORRECCION) {
       fallo.set(m.empleado_id, m.error ?? 'Falló sin detalle')
     }
   }
@@ -249,6 +249,13 @@ export async function marcarMailError(admin: Admin, mailId: string, error: strin
 }
 
 /**
+ * Motivo con el que queda un envío dado de baja por corrección. No es un fallo
+ * de verdad (ese mail sí salió), así que la pantalla no lo muestra como "No
+ * salió": `candidatosOnboarding` lo saltea al buscar el último error.
+ */
+export const BAJA_POR_CORRECCION = 'Salió a una dirección que después se corrigió'
+
+/**
  * Antes de mandarle el onboarding a un mail corregido, da de baja los envíos
  * a la dirección vieja:
  *
@@ -272,15 +279,19 @@ export async function darDeBajaEnviosAOtraCasilla(admin: Admin, empleadoId: stri
 
   const viejos = (data ?? []).filter((m) => !mismoMail(m.destinatario, emailActual))
   for (const m of viejos) {
-    const { error: e } = await admin
-      .from('recibo_mails')
-      .update({ estado: 'error', error: 'Salió a una dirección que después se corrigió' })
-      .eq('id', m.id)
-    if (e) throw new Error(`no se pudo dar de baja el envío anterior: ${e.message}`)
+    // Primero el link, después la fila: si la revocación falla, la fila sigue
+    // en 'enviado', la persona sigue marcada como `enviadoAOtra` y el próximo
+    // intento vuelve a probar las dos cosas. Al revés, un fallo dejaba el link
+    // vivo y ya nadie volvía a mirarlo.
     if (m.token_id) {
       const { error: et } = await admin.from('recibo_tokens').update({ revocado: true }).eq('id', m.token_id)
       if (et) throw new Error(`no se pudo revocar el link anterior: ${et.message}`)
     }
+    const { error: e } = await admin
+      .from('recibo_mails')
+      .update({ estado: 'error', error: BAJA_POR_CORRECCION })
+      .eq('id', m.id)
+    if (e) throw new Error(`no se pudo dar de baja el envío anterior: ${e.message}`)
   }
 }
 
