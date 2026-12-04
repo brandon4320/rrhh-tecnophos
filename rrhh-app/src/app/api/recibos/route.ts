@@ -4,6 +4,7 @@ import { sesionApi } from '@/lib/auth/session'
 import { LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { esPeriodoFuturo, esTipoRecibo, periodoDesdeMes, validarArchivoRecibo } from '@/lib/recibos'
 import { SIN_PERMISO_RECIBOS } from '@/modules/documentos/reglas'
+import { claveFirmado } from '@/modules/recibos/mensual'
 
 /**
  * Comprobantes de sueldo (tabla recibos_sueldo).
@@ -150,6 +151,18 @@ export async function DELETE(request: NextRequest) {
   // abrir y quedaría en el bucket para siempre.
   for (const p of [recibo.path, recibo.firmado_path]) {
     if (p) await deleteFromR2(p).catch((e) => console.error('[api/recibos] R2 delete:', p, e))
+  }
+
+  // Y su copia en Documentación → Mensual (modules/recibos/mensual-servidor.ts):
+  // la sincronización recorre recibos que existen, así que la de uno borrado no
+  // la encontraría nunca. Con la sesión: si la RLS no la deja ver, no se toca.
+  if (recibo.firmado_path) {
+    const { data: copias, error: errCopia } = await supabase
+      .from('documentos_mensuales').delete().eq('clave_externa', claveFirmado(id)).select('path')
+    if (errCopia) console.error('[api/recibos] copia mensual:', errCopia.message)
+    for (const c of copias ?? []) {
+      await deleteFromR2(c.path).catch((e) => console.error('[api/recibos] R2 copia mensual:', c.path, e))
+    }
   }
   return NextResponse.json({ ok: true })
 }

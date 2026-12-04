@@ -47,7 +47,7 @@ const SUBCARPETA_TIPO: Record<string, string> = {
 }
 
 const normal = (s: string | null | undefined) =>
-  (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
+  (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
 
 export interface ReciboParaMensual {
   tipo: string

@@ -21,13 +21,21 @@
 import type { Admin } from './servidor'
 import { deleteFromR2, downloadFromR2, uploadToR2 } from '@/lib/r2/operations'
 import { traerTodo } from '@/lib/paginar'
-import { normalizarCarpeta, pathDocumento } from '@/modules/documentos/reglas'
+import { anioMesAR, normalizarCarpeta, pathDocumento } from '@/modules/documentos/reglas'
 import { claveFirmado, destinoMensual } from './mensual'
 
 /** Cuántos meses de liquidaciones mira cada pasada. */
 const MESES_VENTANA = 4
 /** Tope de copias por pasada: corre después de una firma y no puede tardar. */
 const MAX_COPIAS = 15
+/**
+ * Solo se CREA la copia de lo firmado en los últimos días. Pasado eso, que no
+ * haya copia se toma como que la oficina la borró a propósito (p. ej. porque
+ * ya había subido el escaneo): volver a ponerla en cada firma sería pelearle.
+ * Dos días alcanzan para reintentar una copia que falló, porque firma gente
+ * todo el tiempo. Reemplazar y quitar no tienen este límite.
+ */
+const HORAS_PARA_COPIAR = 48
 
 interface FilaRecibo {
   id: string
@@ -46,8 +54,10 @@ interface FilaCopia {
 }
 
 function desdePeriodo(ahora: Date): string {
-  const d = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - MESES_VENTANA, 1))
-  return d.toISOString().slice(0, 10)
+  // En hora AR (AGENTS.md §12), no con el mes UTC.
+  const { anio, mes } = anioMesAR(ahora)
+  const total = anio * 12 + (mes - 1) - MESES_VENTANA
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}-01`
 }
 
 export async function sincronizarFirmadosEnMensual(
@@ -120,12 +130,15 @@ export async function sincronizarFirmadosEnMensual(
       // segunda choca con el índice único), y una firma nueva da uno distinto.
       const path = pathDocumento(idEmpresa, destino.periodo, carpeta, destino.nombreArchivo, Date.parse(r.firmado_at!))
       if (copia?.path === path) continue
+      if (!copia && ahora.getTime() - Date.parse(r.firmado_at!) > HORAS_PARA_COPIAR * 3600_000) continue
       if (hechas >= MAX_COPIAS) continue
       hechas++
 
+      let subido = false
       try {
         const bytes = await downloadFromR2(r.firmado_path!)
         await uploadToR2(path, bytes, 'application/pdf')
+        subido = true
         const fila = {
           empresa_id: idEmpresa,
           periodo: destino.periodo,
@@ -149,6 +162,9 @@ export async function sincronizarFirmadosEnMensual(
           if (!error) res.copiados++
         }
       } catch (e) {
+        // Sin fila no lo ve nadie y nadie lo borraría: se saca lo que se subió.
+        // (Un 23505 no llega acá: ese objeto es el de la fila que ya existe.)
+        if (subido) await deleteFromR2(path).catch(() => {})
         res.errores++
         console.error('[mensual] copiar firmado:', r.id, e)
       }
