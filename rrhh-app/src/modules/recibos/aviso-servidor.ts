@@ -21,6 +21,7 @@ interface Empresa {
 
 interface FilaEmpleado {
   id: string
+  activo: boolean | null
   nombre: string
   apellido: string | null
   email: string | null
@@ -40,8 +41,11 @@ export async function candidatosAviso(
     traerTodo<FilaEmpleado>((d, h) =>
       supabase
         .from('empleados')
-        .select('id, nombre, apellido, email, cuil, empresas!inner(slug, nombre)')
-        .eq('activo', true)
+        // SIN filtrar por activo: la liquidación final es justo de quien ya
+        // está de baja, y el lector la carga igual (lote-servidor.ts). Los de
+        // baja sin recibos no aparecen: `armarAvisos` solo lista a quien
+        // tiene alguno.
+        .select('id, activo, nombre, apellido, email, cuil, empresas!inner(slug, nombre)')
         .order('apellido', { ascending: true })
         .order('nombre', { ascending: true })
         .order('id', { ascending: true })
@@ -79,6 +83,7 @@ export async function candidatosAviso(
   const conFirma = new Set(firmas.data.map((f) => f.empleado_id))
   const filas = empleados.data.map((e) => ({
     id: e.id,
+    activo: e.activo !== false,
     nombre: e.nombre,
     apellido: e.apellido,
     email: (e.email ?? '').trim() || null,
@@ -88,5 +93,5 @@ export async function candidatosAviso(
     empresaSlug: empresaDe(e.empresas)?.slug ?? '',
   }))
 
-  return { data: armarAvisos(filas, recibos.data, mails.data), error: null }
+  return { data: armarAvisos(filas, recibos.data, mails.data, ahora), error: null }
 }

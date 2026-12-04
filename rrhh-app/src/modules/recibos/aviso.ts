@@ -9,6 +9,7 @@
 // el lector sube los PDF y que alguien los mira puede aparecer una liquidación
 // mal hecha, y un mail que ya salió no se puede despedir.
 // ============================================================
+import { diaClaveAR } from '@/lib/fechas-ar'
 import { BAJA_POR_CORRECCION, mismoMail } from './onboarding-servidor'
 
 export const TIPO_AVISO = 'aviso'
@@ -18,6 +19,8 @@ export const MESES_FIRMADOS_VISIBLES = 3
 
 export interface FilaEmpleadoAviso {
   id: string
+  /** Puede estar de baja: la liquidación final es justo de quien ya se fue. */
+  activo: boolean
   nombre: string
   apellido: string | null
   email: string | null
@@ -50,6 +53,7 @@ export interface ReciboCorto {
 
 export interface ConRecibos {
   id: string
+  activo: boolean
   nombre: string
   apellido: string | null
   empresa: string
@@ -86,8 +90,13 @@ export type EstadoAviso = 'firmo' | 'avisado' | 'error' | 'falta' | 'listo'
 export function armarAvisos(
   empleados: FilaEmpleadoAviso[],
   recibos: FilaReciboAviso[],
-  mails: FilaMailAviso[]
+  mails: FilaMailAviso[],
+  ahora: Date = new Date()
 ): ConRecibos[] {
+  const hoy = diaClaveAR(ahora)
+  // Por instante, no por texto: dos ISO con distinto huso no se ordenan bien
+  // comparándolos como strings.
+  const ms = (iso: string) => Date.parse(iso)
   const porEmpleado = new Map<string, FilaReciboAviso[]>()
   for (const r of recibos) {
     if (r.estado !== 'pendiente' && r.estado !== 'firmado') continue
@@ -97,7 +106,7 @@ export function armarAvisos(
   }
 
   // El más nuevo primero, con el que salió y el que falló por separado.
-  const ordenados = [...mails].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const ordenados = [...mails].sort((a, b) => ms(b.created_at) - ms(a.created_at))
   const salio = new Map<string, FilaMailAviso>()
   const fallo = new Map<string, FilaMailAviso>()
   for (const m of ordenados) {
@@ -115,19 +124,26 @@ export function armarAvisos(
 
     const pend = suyos
       .filter((r) => r.estado === 'pendiente')
-      .sort((a, b) => b.periodo.localeCompare(a.periodo) || b.created_at.localeCompare(a.created_at))
-    const cargadoAt = pend.reduce<string | null>((max, r) => (!max || r.created_at > max ? r.created_at : max), null)
+      .sort((a, b) => b.periodo.localeCompare(a.periodo) || ms(b.created_at) - ms(a.created_at))
+    const cargadoAt = pend.reduce<string | null>((max, r) => (!max || ms(r.created_at) > ms(max) ? r.created_at : max), null)
 
     const ultimo = salio.get(e.id)
     const aOtra = Boolean(ultimo) && pend.length > 0 && !mismoMail(ultimo!.destinatario, e.email)
-    // Un aviso cubre lo cargado si salió DESPUÉS de que entrara el pendiente
-    // más nuevo y fue a la dirección que tiene hoy.
-    const cubre = Boolean(ultimo) && !aOtra && (!cargadoAt || ultimo!.created_at >= cargadoAt)
+    // Un aviso cubre lo cargado si fue a la dirección que tiene hoy y salió
+    // DESPUÉS de que entrara el pendiente más nuevo... o salió HOY. El tope es
+    // de un aviso por día, así que hoy no se le puede mandar otro igual; y no
+    // hace falta: el link que ya tiene muestra todos sus pendientes, también
+    // el que entró después.
+    const cubre =
+      Boolean(ultimo) &&
+      !aOtra &&
+      (!cargadoAt || ms(ultimo!.created_at) >= ms(cargadoAt) || diaClaveAR(ultimo!.created_at) === hoy)
     const f = fallo.get(e.id)
-    const error = f && (!ultimo || f.created_at > ultimo.created_at) ? (f.error ?? 'Falló sin detalle') : null
+    const error = f && (!ultimo || ms(f.created_at) > ms(ultimo.created_at)) ? (f.error ?? 'Falló sin detalle') : null
 
     out.push({
       id: e.id,
+      activo: e.activo,
       nombre: e.nombre,
       apellido: e.apellido,
       empresa: e.empresa,

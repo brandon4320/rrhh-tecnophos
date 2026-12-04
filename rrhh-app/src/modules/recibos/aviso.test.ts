@@ -7,6 +7,7 @@ import { BAJA_POR_CORRECCION } from './onboarding-servidor'
 
 const emp = (p: Partial<FilaEmpleadoAviso> = {}): FilaEmpleadoAviso => ({
   id: 'e1',
+  activo: true,
   nombre: 'ANA',
   apellido: 'PEREZ',
   email: 'ana@example.com',
@@ -35,8 +36,12 @@ const mail = (p: Partial<FilaMailAviso> = {}): FilaMailAviso => ({
   ...p,
 })
 
-const uno = (recibos: FilaReciboAviso[], mails: FilaMailAviso[] = [], e = emp()) => {
-  const [c] = armarAvisos([e], recibos, mails)
+// "Hoy" fijo y lejos de las fechas de los casos, para que la regla de "ya se
+// le mandó hoy" no se mezcle salvo en los tests que la prueban.
+const AHORA = new Date('2027-01-15T15:00:00Z')
+
+const uno = (recibos: FilaReciboAviso[], mails: FilaMailAviso[] = [], e = emp(), ahora = AHORA) => {
+  const [c] = armarAvisos([e], recibos, mails, ahora)
   return c!
 }
 
@@ -73,6 +78,38 @@ describe('armarAvisos', () => {
       [mail({ created_at: '2026-12-02T12:00:00Z' })]
     )
     expect(estadoAviso(c)).toBe('listo')
+  })
+
+  it('un recibo que entra después de un aviso de HOY no pide otro: tope de uno por día, y el link ya lo muestra', () => {
+    const c = uno(
+      [rec({ created_at: '2026-12-05T18:00:00Z' })],
+      [mail({ created_at: '2026-12-05T13:00:00Z' })],
+      emp(),
+      new Date('2026-12-05T20:00:00Z')
+    )
+    expect(estadoAviso(c)).toBe('avisado')
+  })
+
+  it('al día siguiente, ese mismo recibo sí pide aviso', () => {
+    const c = uno(
+      [rec({ created_at: '2026-12-05T18:00:00Z' })],
+      [mail({ created_at: '2026-12-05T13:00:00Z' })],
+      emp(),
+      new Date('2026-12-06T12:00:00Z')
+    )
+    expect(estadoAviso(c)).toBe('listo')
+  })
+
+  it('compara por instante, no por texto (otro huso horario)', () => {
+    // 10:30 -03:00 = 13:30 UTC: el aviso es POSTERIOR a la carga de las 13:00 UTC.
+    const c = uno([rec({ created_at: '2026-12-05T13:00:00+00:00' })], [mail({ created_at: '2026-12-05T10:30:00-03:00' })])
+    expect(estadoAviso(c)).toBe('avisado')
+  })
+
+  it('alguien de baja con su liquidación final aparece y se le puede avisar', () => {
+    const c = uno([rec({ tipo: 'liquidacion_final' })], [], emp({ activo: false }))
+    expect(c.activo).toBe(false)
+    expect(puedeAvisar(c)).toBe(true)
   })
 
   it('aviso a otra dirección (mail corregido): no cubre y se marca', () => {
@@ -136,7 +173,8 @@ describe('resumenAvisos', () => {
         rec({ empleado_id: 'c' }),
         rec({ empleado_id: 'd' }),
       ],
-      [mail({ empleado_id: 'b' })]
+      [mail({ empleado_id: 'b' })],
+      AHORA
     )
     expect(resumenAvisos(lista)).toEqual({ total: 4, firmaron: 1, avisados: 1, sinAvisar: 1, sinDatos: 1 })
   })
