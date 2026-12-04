@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { downloadFromR2, getSignedDownloadUrl, uploadToR2 } from '@/lib/r2/operations'
 import { leerCajaFirma } from '@/modules/recibos/archivo'
 import { nombreFirmado, rutaFirmado } from '@/modules/recibos/estampa'
 import { enviarCopiaFirmada } from '@/modules/recibos/copia-servidor'
+import { sincronizarFirmadosEnMensual } from '@/modules/recibos/mensual-servidor'
 import { guardarFirmaDibujada } from '@/modules/recibos/firma-servidor'
 import { ErrorEstampa, estamparFirma } from '@/modules/recibos/firma-pdf'
 import { confirmarIdentidad } from '@/modules/recibos/identidad'
@@ -215,6 +216,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       firmadoAt,
     })
     copiaPorMail = copia.mandado
+
+    // La copia en Documentación → Mensual, después de responder: quien firma
+    // no espera por esto, y si falla se reintenta en la próxima firma.
+    after(() => sincronizarFirmadosEnMensual(admin).then((r) => {
+      if (r.errores) console.error('[firma] copia a mensual con errores:', r)
+    }))
   }
 
   const nombre = nombreFirmado(recibo.nombre_archivo)
