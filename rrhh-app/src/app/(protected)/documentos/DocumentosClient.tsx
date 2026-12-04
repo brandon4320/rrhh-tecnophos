@@ -16,7 +16,7 @@ import {
   CARPETA_RAIZ, CARPETA_RECIBOS, ESTADO_MES_LABEL, LABEL_RAIZ, MESES_CORTOS, anioMesAR, arbolCarpetas,
   carpetasDelMes, carpetasFijasDe, completitudMes, estadoMes, excedeNiveles, fmtBytes, MAX_NIVELES_CARPETA, normalizarCarpeta,
   periodoActual, periodoAnterior, periodoDe, rutasConArchivos, validarArchivoDocumento, type NodoCarpeta,
-  esCarpetaRecibos, SIN_PERMISO_RECIBOS,
+  esCarpetaRecibos, SIN_PERMISO_RECIBOS, mesLiquidadoDe,
 } from '@/modules/documentos/reglas'
 import { fmtFechaAR } from '@/lib/fechas-ar'
 
@@ -107,11 +107,13 @@ export default function DocumentosClient({ empresa, anio, documentos, recibosPor
     return Array.from({ length: 12 }, (_, i) => {
       const periodo = periodoDe(anio, i + 1)
       const delMes = porPeriodo.get(periodo) ?? []
-      const conRecibo = recibosPorPeriodo[periodo] ?? 0
+      // Los recibos de la carpeta de diciembre son los de noviembre (mesLiquidadoDe).
+      const liquidado = mesLiquidadoDe(periodo)
+      const conRecibo = recibosPorPeriodo[liquidado] ?? 0
       const recibosCompletos = empleadosActivos > 0 && conRecibo >= empleadosActivos
       const completitud = completitudMes(delMes, recibosCompletos ? [CARPETA_RECIBOS] : [], fijas)
       return {
-        mes: i + 1, periodo, docs: delMes, conRecibo, recibosCompletos, completitud,
+        mes: i + 1, periodo, docs: delMes, liquidado, conRecibo, recibosCompletos, completitud,
         estado: estadoMes(periodo, completitud, delMes.length, hoy),
       }
     })
@@ -468,7 +470,7 @@ export default function DocumentosClient({ empresa, anio, documentos, recibosPor
                         <Users className="size-3.5" strokeWidth={2} />
                         {empleadosActivos === 0
                           ? 'Sin empleados activos'
-                          : `${actual.conRecibo} de ${empleadosActivos} empleados activos con recibo en el legajo`}
+                          : `${actual.conRecibo} de ${empleadosActivos} empleados activos con el recibo de ${labelPeriodo(actual.liquidado).toLowerCase()} en el legajo`}
                       </span>
                       <Link href={`/empleados?empresa=${empresa.slug}`} className="shrink-0 font-medium text-primary hover:underline">
                         Ver empleados

@@ -83,8 +83,10 @@ export default async function DocumentosPage({
         .eq('empleados.empresa_id', empresaSel.id)
         .eq('empleados.activo', true)
         .eq('tipo', 'mensual')
-        .gte('periodo', desde)
-        .lte('periodo', hasta)
+        // Corrido un mes: la carpeta de enero muestra los recibos de diciembre
+        // del año anterior, y la de diciembre los de noviembre (mesLiquidadoDe).
+        .gte('periodo', `${anio - 1}-12-01`)
+        .lte('periodo', `${anio}-11-01`)
         .order('periodo')
         .order('id')
         .range(d, h)
