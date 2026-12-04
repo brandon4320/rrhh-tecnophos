@@ -7,7 +7,7 @@ import { enviarMail, hayCanalMail, urlApp } from '@/lib/mail'
 import { linkDeFirma, mailOnboarding } from '@/modules/recibos/mail'
 import { crearToken } from '@/modules/recibos/servidor'
 import {
-  candidatosOnboarding, marcarMailError, puedeRecibir, reservarMail, revocarToken, TANDA,
+  candidatosOnboarding, darDeBajaEnviosAOtraCasilla, marcarMailError, puedeRecibir, reservarMail, revocarToken, TANDA,
 } from '@/modules/recibos/onboarding-servidor'
 
 /**
@@ -98,6 +98,20 @@ export async function POST(request: Request) {
     if (!puedeRecibir(c) || !c.email) {
       resultados.push({ id, estado: 'omitido', motivo: !c.email ? 'Sin mail cargado' : 'Sin CUIL cargado' })
       continue
+    }
+
+    // ── Mail corregido ──
+    // Ya le salió uno, pero a la dirección vieja (rebotó y se corrigió). Ese
+    // envío se da de baja antes de mandar el nuevo: libera el tope de un mail
+    // por día y le saca la validez al link que fue a la casilla equivocada.
+    if (c.enviadoAOtra) {
+      try {
+        await darDeBajaEnviosAOtraCasilla(admin, c.id, c.email)
+      } catch (e) {
+        console.error('[onboarding] dar de baja el envío anterior:', c.id, e)
+        resultados.push({ id, estado: 'error', motivo: 'No se pudo dar de baja el envío a la dirección vieja' })
+        continue
+      }
     }
 
     // ── El link ──

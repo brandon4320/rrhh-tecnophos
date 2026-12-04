@@ -29,8 +29,13 @@ export interface Candidato {
   email: string | null
   tieneCuil: boolean
   tieneFirma: boolean
-  /** Cuándo salió el onboarding (null = todavía no). */
+  /** Cuándo salió el onboarding al mail que tiene HOY (null = todavía no). */
   enviadoAt: string | null
+  /**
+   * Salió, pero a otra dirección, y todavía no cargó la firma: el mail se
+   * corrigió después (casi siempre porque rebotó). Se le puede mandar de nuevo.
+   */
+  enviadoAOtra: boolean
   /** Último intento que falló y por qué, si nunca llegó a salir. */
   error: string | null
 }
@@ -59,6 +64,7 @@ function empresaDe(v: FilaEmpleado['empresas']): Empresa | null {
 
 interface FilaMail {
   empleado_id: string
+  destinatario: string
   estado: string
   error: string | null
   created_at: string
@@ -93,7 +99,7 @@ export async function candidatosOnboarding(
     traerTodo<FilaMail>((desde, hasta) =>
       supabase
         .from('recibo_mails')
-        .select('empleado_id, estado, error, created_at')
+        .select('empleado_id, destinatario, estado, error, created_at')
         .eq('tipo', TIPO_ONBOARDING)
         .order('created_at', { ascending: false })
         .order('empleado_id', { ascending: true })
@@ -107,32 +113,62 @@ export async function candidatosOnboarding(
 
   const conFirma = new Set(firmas.data.map((f) => f.empleado_id))
   // El PRIMERO de cada empleado es el más reciente (vienen ordenados desc).
-  const enviado = new Map<string, string>()
+  const enviado = new Map<string, { at: string; destinatario: string }>()
   const fallo = new Map<string, string>()
   for (const m of mails.data) {
     if (m.estado === 'enviado') {
-      if (!enviado.has(m.empleado_id)) enviado.set(m.empleado_id, m.created_at)
+      if (!enviado.has(m.empleado_id)) enviado.set(m.empleado_id, { at: m.created_at, destinatario: m.destinatario })
     } else if (!fallo.has(m.empleado_id)) {
       fallo.set(m.empleado_id, m.error ?? 'Falló sin detalle')
     }
   }
 
   return {
-    data: empleados.data.map((e) => ({
-      id: e.id,
-      nombre: e.nombre,
-      apellido: e.apellido,
-      empresa: empresaDe(e.empresas)?.nombre ?? '',
-      empresaSlug: empresaDe(e.empresas)?.slug ?? '',
-      email: (e.email ?? '').trim() || null,
-      tieneCuil: Boolean((e.cuil ?? '').trim()),
-      tieneFirma: conFirma.has(e.id),
-      enviadoAt: enviado.get(e.id) ?? null,
-      // Un error viejo no se muestra si después salió bien.
-      error: enviado.has(e.id) ? null : (fallo.get(e.id) ?? null),
-    })),
+    data: empleados.data.map((e) => {
+      const email = (e.email ?? '').trim() || null
+      const tieneFirma = conFirma.has(e.id)
+      const { enviadoAt, enviadoAOtra } = envioVigente(enviado.get(e.id), email, tieneFirma)
+      return {
+        id: e.id,
+        nombre: e.nombre,
+        apellido: e.apellido,
+        empresa: empresaDe(e.empresas)?.nombre ?? '',
+        empresaSlug: empresaDe(e.empresas)?.slug ?? '',
+        email,
+        tieneCuil: Boolean((e.cuil ?? '').trim()),
+        tieneFirma,
+        enviadoAt,
+        enviadoAOtra,
+        // Un error viejo no se muestra si después salió algo (a esta casilla
+        // o a la vieja: en los dos casos ese error ya no es la noticia).
+        error: enviado.has(e.id) ? null : (fallo.get(e.id) ?? null),
+      }
+    }),
     error: null,
   }
+}
+
+/**
+ * ¿El último onboarding que salió cuenta para el mail que tiene hoy?
+ *
+ * Si salió a otra dirección y la persona todavía no cargó la firma, no
+ * cuenta: el mail se corrigió después (casi siempre porque rebotó) y hay que
+ * mandárselo de nuevo. Si ya firmó, le llegó: cambiar el mail después no pide
+ * otro onboarding.
+ */
+export function envioVigente(
+  ultimo: { at: string; destinatario: string } | undefined,
+  emailActual: string | null,
+  tieneFirma: boolean
+): { enviadoAt: string | null; enviadoAOtra: boolean } {
+  if (!ultimo) return { enviadoAt: null, enviadoAOtra: false }
+  if (tieneFirma || mismoMail(ultimo.destinatario, emailActual)) return { enviadoAt: ultimo.at, enviadoAOtra: false }
+  return { enviadoAt: null, enviadoAOtra: true }
+}
+
+/** Misma casilla, sin importar mayúsculas ni espacios. */
+export function mismoMail(a: string | null | undefined, b: string | null | undefined): boolean {
+  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
 }
 
 /**
@@ -210,6 +246,42 @@ export async function marcarMailError(admin: Admin, mailId: string, error: strin
     .update({ estado: 'error', error: error.slice(0, 500) })
     .eq('id', mailId)
   if (e) console.error('[onboarding] no se pudo marcar el error del mail:', e.message)
+}
+
+/**
+ * Antes de mandarle el onboarding a un mail corregido, da de baja los envíos
+ * a la dirección vieja:
+ *
+ * - La fila pasa a 'error'. Si no, el índice único de un mail por día choca
+ *   y el reenvío del mismo día dice "Ya se le mandó hoy".
+ * - Su link se revoca. Fue a una casilla equivocada: si esa casilla existe y
+ *   es de otra persona, el link no le tiene que servir.
+ *
+ * Solo toca filas 'enviado' del onboarding de ESE empleado cuyo destinatario
+ * no es el mail actual. Lanza si no pudo: mandar igual terminaría en el
+ * choque del índice o dejaría un link vivo en una casilla ajena.
+ */
+export async function darDeBajaEnviosAOtraCasilla(admin: Admin, empleadoId: string, emailActual: string): Promise<void> {
+  const { data, error } = await admin
+    .from('recibo_mails')
+    .select('id, destinatario, token_id')
+    .eq('empleado_id', empleadoId)
+    .eq('tipo', TIPO_ONBOARDING)
+    .eq('estado', 'enviado')
+  if (error) throw new Error(`no se pudo leer el envío anterior: ${error.message}`)
+
+  const viejos = (data ?? []).filter((m) => !mismoMail(m.destinatario, emailActual))
+  for (const m of viejos) {
+    const { error: e } = await admin
+      .from('recibo_mails')
+      .update({ estado: 'error', error: 'Salió a una dirección que después se corrigió' })
+      .eq('id', m.id)
+    if (e) throw new Error(`no se pudo dar de baja el envío anterior: ${e.message}`)
+    if (m.token_id) {
+      const { error: et } = await admin.from('recibo_tokens').update({ revocado: true }).eq('id', m.token_id)
+      if (et) throw new Error(`no se pudo revocar el link anterior: ${et.message}`)
+    }
+  }
 }
 
 /** Si el mail no salió, el link no queda vivo dando vueltas. */
