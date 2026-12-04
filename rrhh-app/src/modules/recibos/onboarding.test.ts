@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { puedeRecibir, resumen, type Candidato } from './onboarding-servidor'
+import { envioVigente, mismoMail, puedeRecibir, resumen, type Candidato } from './onboarding-servidor'
 
 function candidato(p: Partial<Candidato> = {}): Candidato {
   return {
@@ -12,6 +12,7 @@ function candidato(p: Partial<Candidato> = {}): Candidato {
     tieneCuil: true,
     tieneFirma: false,
     enviadoAt: null,
+    enviadoAOtra: false,
     error: null,
     ...p,
   }
@@ -77,5 +78,45 @@ describe('resumen', () => {
     const r = resumen([candidato({ email: null, enviadoAt: '2026-11-24T12:00:00Z' })])
     expect(r.sinDatos).toBe(0)
     expect(r.enviados).toBe(1)
+  })
+})
+
+describe('envioVigente (mail corregido después de que rebotó)', () => {
+  const salio = { at: '2026-12-04T12:00:00Z', destinatario: 'ana@exampel.com' }
+
+  it('sin envío previo, no hay nada que contar', () => {
+    expect(envioVigente(undefined, 'ana@example.com', false)).toEqual({ enviadoAt: null, enviadoAOtra: false })
+  })
+
+  it('salió al mismo mail: cuenta como mandado', () => {
+    expect(envioVigente(salio, 'ana@exampel.com', false)).toEqual({ enviadoAt: salio.at, enviadoAOtra: false })
+  })
+
+  it('mayúsculas y espacios no son otra casilla', () => {
+    expect(envioVigente(salio, '  ANA@Exampel.com ', false).enviadoAOtra).toBe(false)
+  })
+
+  it('salió a otra dirección y no firmó: se le puede mandar de nuevo', () => {
+    const r = envioVigente(salio, 'ana@example.com', false)
+    expect(r).toEqual({ enviadoAt: null, enviadoAOtra: true })
+    expect(puedeRecibir(candidato({ ...r }))).toBe(true)
+  })
+
+  it('si ya firmó, cambiarle el mail no pide otro onboarding', () => {
+    expect(envioVigente(salio, 'ana@example.com', true)).toEqual({ enviadoAt: salio.at, enviadoAOtra: false })
+  })
+
+  it('si le borraron el mail, tampoco cuenta, pero no se puede mandar', () => {
+    const r = envioVigente(salio, null, false)
+    expect(r.enviadoAOtra).toBe(true)
+    expect(puedeRecibir(candidato({ ...r, email: null }))).toBe(false)
+  })
+})
+
+describe('mismoMail', () => {
+  it('compara sin mayúsculas ni espacios', () => {
+    expect(mismoMail(' A@b.com', 'a@B.com ')).toBe(true)
+    expect(mismoMail('a@b.com', 'a@c.com')).toBe(false)
+    expect(mismoMail(null, '')).toBe(true)
   })
 })
