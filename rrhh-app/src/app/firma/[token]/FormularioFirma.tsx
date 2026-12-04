@@ -254,15 +254,14 @@ export default function FormularioFirma({ token }: { token: string }) {
                 <p className="mt-3 text-lg font-semibold leading-tight tracking-[-0.01em]">
                   Listo, tu firma quedó guardada
                 </p>
-                <p className="mt-1 text-sm text-muted-foreground">No tenés que hacer nada más.</p>
               </div>
               <div className="mt-4 rounded-[10px] border border-input bg-white p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={datos.firmaUrl} alt="Tu firma" className="mx-auto h-24 object-contain" />
               </div>
               <p className="mt-4 text-sm text-texto-2">
-                Cuando haya un recibo nuevo te llega un mail y lo firmás con esta firma. Ya podés
-                cerrar esta página.
+                No tenés que hacer nada más: cuando haya un recibo nuevo te llega un mail y lo
+                firmás con esta firma. Ya podés cerrar esta página.
               </p>
               <button
                 type="button"
