@@ -26,7 +26,8 @@ export default function ContactoHoja({
   onCerrar,
   onGuardado,
 }: {
-  persona: Candidato
+  // Lo mínimo: la usan las dos pestañas (Firmas y Recibos), con listas distintas.
+  persona: Pick<Candidato, 'id' | 'nombre' | 'apellido' | 'empresa' | 'email' | 'tieneCuil'>
   onCerrar: () => void
   onGuardado: () => void
 }) {

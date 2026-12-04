@@ -214,13 +214,15 @@ export type Reserva = { id: string } | { duplicado: true }
  */
 export async function reservarMail(
   admin: Admin,
-  datos: { empleadoId: string; destinatario: string; asunto: string; tokenId: string }
+  datos: { empleadoId: string; destinatario: string; asunto: string; tokenId: string; tipo?: string }
 ): Promise<Reserva> {
   const { data, error } = await admin
     .from('recibo_mails')
     .insert({
       empleado_id: datos.empleadoId,
-      tipo: TIPO_ONBOARDING,
+      // El aviso de recibos usa la misma reserva: su tope de uno por día es
+      // `recibo_mails_uno_por_dia_tipo` (migración 34).
+      tipo: datos.tipo ?? TIPO_ONBOARDING,
       destinatario: datos.destinatario,
       asunto: datos.asunto,
       token_id: datos.tokenId,
@@ -268,12 +270,17 @@ export const BAJA_POR_CORRECCION = 'Salió a una dirección que después se corr
  * no es el mail actual. Lanza si no pudo: mandar igual terminaría en el
  * choque del índice o dejaría un link vivo en una casilla ajena.
  */
-export async function darDeBajaEnviosAOtraCasilla(admin: Admin, empleadoId: string, emailActual: string): Promise<void> {
+export async function darDeBajaEnviosAOtraCasilla(
+  admin: Admin,
+  empleadoId: string,
+  emailActual: string,
+  tipo: string = TIPO_ONBOARDING
+): Promise<void> {
   const { data, error } = await admin
     .from('recibo_mails')
     .select('id, destinatario, token_id')
     .eq('empleado_id', empleadoId)
-    .eq('tipo', TIPO_ONBOARDING)
+    .eq('tipo', tipo)
     .eq('estado', 'enviado')
   if (error) throw new Error(`no se pudo leer el envío anterior: ${error.message}`)
 
