@@ -138,7 +138,7 @@ export async function DELETE(request: NextRequest) {
   // Primero la fila (gated por RLS); si no la puede ver, no se borra nada y no tocamos R2.
   // Un error real de la DB no es "no encontrado": se distingue.
   const { data: recibo, error } = await supabase
-    .from('recibos_sueldo').delete().eq('id', id).select('path').maybeSingle()
+    .from('recibos_sueldo').delete().eq('id', id).select('path, firmado_path').maybeSingle()
   if (error) {
     console.error('[api/recibos] delete:', error.message)
     return NextResponse.json({ error: `No se pudo eliminar el comprobante: ${error.message}` }, { status: 500 })
@@ -146,6 +146,10 @@ export async function DELETE(request: NextRequest) {
   if (!recibo) return NextResponse.json({ error: 'Comprobante no encontrado' }, { status: 404 })
 
   // La fila ya no existe: si R2 falla queda un objeto huérfano, pero la operación se completó.
-  await deleteFromR2(recibo.path).catch((e) => console.error('[api/recibos] R2 delete:', recibo.path, e))
+  // Con el original se va también la copia firmada: sin la fila nadie la puede
+  // abrir y quedaría en el bucket para siempre.
+  for (const p of [recibo.path, recibo.firmado_path]) {
+    if (p) await deleteFromR2(p).catch((e) => console.error('[api/recibos] R2 delete:', p, e))
+  }
   return NextResponse.json({ ok: true })
 }

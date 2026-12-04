@@ -94,7 +94,10 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
   }
 
   async function handleEliminar(r: Recibo) {
-    if (!confirm(`¿Eliminar el comprobante de ${labelPeriodo(r.periodo)} (${TIPO_RECIBO_LABEL[r.tipo as TipoRecibo] ?? r.tipo})?`)) return
+    const firmado = r.firmado_path ? '
+
+Ya está FIRMADO: se borra también la copia firmada y no se puede recuperar.' : ''
+    if (!confirm(`¿Eliminar el comprobante de ${labelPeriodo(r.periodo)} (${TIPO_RECIBO_LABEL[r.tipo as TipoRecibo] ?? r.tipo})?${firmado}`)) return
     setBorrando(r.id)
     const res = await fetch(`/api/recibos?id=${r.id}`, { method: 'DELETE' })
     setBorrando(null)
@@ -231,7 +234,7 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
                         <EstadoFirma recibo={r} />
-                        {r.estado === 'firmado' && r.firmado_path && (
+                        {r.firmado_path && (
                           <button onClick={() => handleVer(r.firmado_path!)} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                             Firmado <ExternalLink className="size-3" strokeWidth={2} />
                           </button>
