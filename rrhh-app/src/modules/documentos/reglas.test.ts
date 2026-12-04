@@ -3,7 +3,7 @@ import {
   CARPETAS_FIJAS, agruparPorCarpeta, anioMesAR, carpetasDelMes, carpetasExtra, completitudMes, empleadosConReciboPorPeriodo,
   arbolCarpetas, carpetasFijasDe, esCarpetaFija, estadoMes, excedeNiveles, normalizarCarpeta, periodoActual, periodoAnterior, periodoDe, raizCarpeta,
   rutasConArchivos, sanitizarNombreArchivo, esCarpetaRecibos,
-  slugCarpeta, validarArchivoDocumento,
+  slugCarpeta, validarArchivoDocumento, mesLiquidadoDe,
 } from './reglas'
 import { labelPeriodo } from '@/lib/recibos'
 
@@ -331,5 +331,14 @@ describe('esCarpetaRecibos (espeja la RLS de la migración 23)', () => {
     expect(esCarpetaRecibos('')).toBe(false)
     expect(esCarpetaRecibos('Pagos/Recibos de sueldos')).toBe(false)
     expect(esCarpetaRecibos(null)).toBe(false)
+  })
+})
+
+describe('mesLiquidadoDe', () => {
+  it('la carpeta de diciembre muestra los recibos de noviembre', () => {
+    expect(mesLiquidadoDe('2026-12-01')).toBe('2026-11-01')
+  })
+  it('la de enero, los de diciembre del año anterior', () => {
+    expect(mesLiquidadoDe('2027-01-01')).toBe('2026-12-01')
   })
 })

@@ -228,6 +228,17 @@ export function completitudMes(
   return { completas, faltantes, total: fijas.length }
 }
 
+/**
+ * El mes LIQUIDADO cuyos recibos van en la carpeta de este mes: el anterior.
+ * El sueldo de noviembre se paga y se firma en diciembre, y la oficina lo guarda
+ * en la carpeta de diciembre (igual que la copia automática del firmado,
+ * modules/recibos/mensual.ts). '2026-12-01' → '2026-11-01'; '2027-01-01' → '2026-12-01'.
+ */
+export function mesLiquidadoDe(periodo: string): string {
+  const [a, m] = periodo.slice(0, 7).split('-').map(Number)
+  return m === 1 ? `${a - 1}-12-01` : `${a}-${String(m - 1).padStart(2, '0')}-01`
+}
+
 /** 'YYYY-MM-01' del mes (1..12) de un año. */
 export function periodoDe(anio: number, mes: number): string {
   return `${anio}-${String(mes).padStart(2, '0')}-01`
