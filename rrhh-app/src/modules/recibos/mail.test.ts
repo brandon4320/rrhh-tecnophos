@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DIAS_VIGENCIA } from './reglas'
-import { escaparHtml, linkDeFirma, mailCopiaFirmada, mailOnboarding } from './mail'
+import { escaparHtml, linkDeFirma, mailAviso, mailCopiaFirmada, mailOnboarding } from './mail'
 
 describe('escaparHtml', () => {
   it('escapa lo que rompe el HTML', () => {
@@ -165,5 +165,48 @@ describe('mailCopiaFirmada', () => {
   it('escapa el nombre: viene de la base y entra al HTML', () => {
     const m = mailCopiaFirmada({ ...base, nombre: '<b>Ana' })
     expect(m.html).not.toContain('<b>Ana')
+  })
+})
+
+describe('mailAviso', () => {
+  const link = 'https://gestion.app/firma/tok'
+  const uno = [{ tipo: 'mensual', periodo: '2026-11-01' }]
+
+  it('un recibo: asunto en singular, dice cuál es y lleva el link en los dos formatos', () => {
+    const m = mailAviso({ nombre: 'ANA MARIA', link, recibos: uno, tieneFirma: true })
+    expect(m.asunto).toBe('Tenés un recibo de sueldo para firmar')
+    expect(m.texto).toContain('Hola Ana,')
+    expect(m.texto).toContain('Sueldo mensual · Noviembre 2026')
+    expect(m.texto).toContain(link)
+    expect(m.html).toContain(`href="${link}"`)
+    expect(m.html).toContain('Ver y firmar mi recibo')
+  })
+
+  it('varios: asunto con la cantidad y cada uno en su renglón', () => {
+    const m = mailAviso({
+      nombre: 'ANA',
+      link,
+      recibos: [...uno, { tipo: 'sac', periodo: '2026-12-01' }],
+      tieneFirma: true,
+    })
+    expect(m.asunto).toBe('Tenés 2 recibos de sueldo para firmar')
+    expect(m.texto).toContain('· Aguinaldo · Diciembre 2026')
+    expect(m.html).toContain('Ver y firmar mis recibos')
+  })
+
+  it('sin firma guardada le dice que la dibuje', () => {
+    expect(mailAviso({ nombre: 'ANA', link, recibos: uno, tieneFirma: false }).texto).toContain('dibujá tu firma')
+    expect(mailAviso({ nombre: 'ANA', link, recibos: uno, tieneFirma: true }).texto).toContain('firma guardada')
+  })
+
+  it('nunca lleva importes ni el PDF: solo tipo y mes', () => {
+    const m = mailAviso({ nombre: 'ANA', link, recibos: uno, tieneFirma: true })
+    expect(m.texto).not.toMatch(/\$\s?\d/)
+    expect(m.texto).toContain(`Vence en ${DIAS_VIGENCIA} días`)
+  })
+
+  it('escapa el nombre en el HTML', () => {
+    const m = mailAviso({ nombre: '<script>', link, recibos: uno, tieneFirma: true })
+    expect(m.html).not.toContain('<script>')
   })
 })

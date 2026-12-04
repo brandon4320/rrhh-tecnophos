@@ -140,6 +140,99 @@ export function mailOnboarding(opciones: {
 }
 
 /**
+ * El aviso de recibos: "tenés recibos para firmar", con un link nuevo.
+ *
+ * Lo manda quien liquida con el botón "Enviar recibos" de /firmas. Lleva el
+ * LINK y no el PDF (decisión de Agustín, 04/12/2026): la constancia de la
+ * firma es entrar, confirmar el CUIL y firmar; con el recibo adjunto, la
+ * mayoría ya tendría lo que quería y no entraría nunca. El PDF llega después,
+ * firmado, en el mail de la copia.
+ *
+ * Dice QUÉ recibos son (tipo y mes) y nunca importes: el mail puede quedar
+ * abierto en un celular compartido.
+ */
+export function mailAviso(opciones: {
+  nombre: string | null | undefined
+  link: string
+  recibos: { tipo: string; periodo: string }[]
+  /** ¿Ya dejó su firma guardada? Cambia lo que tiene que hacer. */
+  tieneFirma: boolean
+  dias?: number
+}): MailArmado {
+  const pila = nombreDePila(opciones.nombre)
+  const hola = pila ? `Hola ${pila},` : 'Hola,'
+  const dias = opciones.dias ?? DIAS_VIGENCIA
+  const link = opciones.link
+  const n = opciones.recibos.length
+  const items = opciones.recibos.map((r) => `${rotuloTipo(r.tipo)} · ${rotuloPeriodo(r.periodo)}`)
+
+  const asunto = n === 1 ? 'Tenés un recibo de sueldo para firmar' : `Tenés ${n} recibos de sueldo para firmar`
+  const intro = n === 1 ? 'Ya está tu recibo de sueldo para firmar:' : `Ya están tus ${n} recibos de sueldo para firmar:`
+  const como = opciones.tieneFirma
+    ? 'Entrá al link, confirmá los últimos 4 números de tu CUIL y firmá con tu firma guardada.'
+    : 'Entrá al link, confirmá los últimos 4 números de tu CUIL, dibujá tu firma y firmá.'
+  const despues = 'Cuando firmes, te llega por mail el recibo firmado.'
+  const pie = `El link es personal: no lo compartas. Vence en ${dias} días.`
+
+  const texto = [
+    hola, '', intro, ...items.map((t) => `· ${t}`), '', como, '', link, '', despues, '', pie, '', 'Gestión de Recursos',
+  ].join('\n')
+
+  const p = (t: string, color = TEXTO_2) =>
+    `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${color};">${escaparHtml(t)}</p>`
+
+  const html = `<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escaparHtml(asunto)}</title>
+</head>
+<body style="margin:0;padding:0;background:${FONDO};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escaparHtml(items.join(' · '))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${FONDO};">
+  <tr><td align="center" style="padding:28px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid ${BORDE};border-radius:20px;">
+      <tr><td style="padding:32px 28px;font-family:${FUENTE};">
+
+        <p style="margin:0 0 20px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:${TEXTO_3};">Gestión de Recursos</p>
+
+        <h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:${TINTA};">${escaparHtml(asunto)}</h1>
+
+        ${p(hola, TINTA)}
+        ${p(intro)}
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;background:${FONDO};border:1px solid ${BORDE};border-radius:12px;">
+          <tr><td style="padding:12px 16px;font-family:${FUENTE};">
+            ${items.map((t) => `<p style="margin:2px 0;font-size:15px;font-weight:600;line-height:1.5;color:${TINTA};">${escaparHtml(t)}</p>`).join('\n            ')}
+          </td></tr>
+        </table>
+
+        ${p(como)}
+
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;">
+          <tr><td style="border-radius:10px;background:${PRIMARY};">
+            <a href="${escaparHtml(link)}" style="display:inline-block;padding:12px 24px;font-family:${FUENTE};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">${n === 1 ? 'Ver y firmar mi recibo' : 'Ver y firmar mis recibos'}</a>
+          </td></tr>
+        </table>
+
+        <p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:${TEXTO_3};word-break:break-all;">Si el botón no funciona, copiá esta dirección:<br><a href="${escaparHtml(link)}" style="color:${PRIMARY};">${escaparHtml(link)}</a></p>
+
+        <hr style="border:none;border-top:1px solid ${BORDE};margin:22px 0;">
+
+        ${p(despues)}
+
+        <p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:${TEXTO_3};">${escaparHtml(pie)}</p>
+
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`
+
+  return { asunto, texto, html }
+}
+
+/**
  * El mail que confirma una firma y lleva la copia firmada adjunta.
  *
  * Sale solo, dentro de la misma request en la que la persona firma, y es lo
