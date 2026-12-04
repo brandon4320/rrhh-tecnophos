@@ -242,23 +242,34 @@ export default function FormularioFirma({ token }: { token: string }) {
         <div className="rounded-2xl border border-border bg-card p-5 shadow-tarjeta">
           {datos.firmaUrl && !rehaciendo ? (
             <>
-              <div className="flex items-center gap-2">
-                <Check className="size-5 shrink-0 text-success" strokeWidth={2} />
-                <p className="text-sm font-medium">Tu firma quedó guardada</p>
+              {/* El cierre del circuito: tiene que leerse como FINAL. Antes la
+                  única acción grande era "Hacer otra firma", que invita a seguir
+                  haciendo algo justo cuando ya no hay nada más que hacer. No hay
+                  "volver al inicio": el empleado no tiene usuario en Gestión y
+                  este link es su única puerta. Si lo vuelve a abrir, ve esto. */}
+              <div className="flex flex-col items-center text-center">
+                <span className="grid size-12 place-items-center rounded-full bg-success-subtle">
+                  <Check className="size-6 text-success-text" strokeWidth={2.25} />
+                </span>
+                <p className="mt-3 text-lg font-semibold leading-tight tracking-[-0.01em]">
+                  Listo, tu firma quedó guardada
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">No tenés que hacer nada más.</p>
               </div>
-              <div className="mt-3 rounded-[10px] border border-input bg-white p-3">
+              <div className="mt-4 rounded-[10px] border border-input bg-white p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={datos.firmaUrl} alt="Tu firma" className="mx-auto h-24 object-contain" />
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">
-                Cuando haya un recibo nuevo te va a llegar un mail para firmarlo.
+              <p className="mt-4 text-sm text-texto-2">
+                Cuando haya un recibo nuevo te llega un mail y lo firmás con esta firma. Ya podés
+                cerrar esta página.
               </p>
               <button
                 type="button"
                 onClick={() => { setRehaciendo(true); setHayTrazoSolo(false); setErrorFirmaSola(null) }}
-                className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-[10px] border border-border-strong bg-card px-4 text-sm font-medium hover:bg-muted"
+                className="mt-3 inline-flex min-h-10 w-full items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                Hacer otra firma
+                ¿No te gustó? Hacela de nuevo
               </button>
             </>
           ) : (
