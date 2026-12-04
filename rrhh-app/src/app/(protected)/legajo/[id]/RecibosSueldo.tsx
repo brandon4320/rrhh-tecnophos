@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { FileText, Plus, Trash2, ExternalLink, Upload } from 'lucide-react'
+import { FileText, Plus, Trash2, ExternalLink, Upload, PenLine } from 'lucide-react'
 import type { Recibo } from '@/types'
 import { subirRecibo } from '@/lib/upload-client'
 import {
@@ -81,8 +81,10 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
     }
   }
 
-  async function handleVer(r: Recibo) {
-    const res = await fetch(`/api/archivo?path=${encodeURIComponent(r.path)}`)
+  // El firmado vive aparte del original (migración 31): /api/archivo autoriza
+  // los dos por la misma fila de recibos_sueldo.
+  async function handleVer(path: string) {
+    const res = await fetch(`/api/archivo?path=${encodeURIComponent(path)}`)
     if (!res.ok) {
       toast.error('No se pudo abrir el comprobante.')
       return
@@ -228,8 +230,17 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
-                        <button onClick={() => handleVer(r)} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                          Ver <ExternalLink className="size-3" strokeWidth={2} />
+                        <EstadoFirma recibo={r} />
+                        {r.estado === 'firmado' && r.firmado_path && (
+                          <button onClick={() => handleVer(r.firmado_path!)} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                            Firmado <ExternalLink className="size-3" strokeWidth={2} />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleVer(r.path)}
+                          className={`inline-flex items-center gap-1 text-xs font-medium hover:underline ${r.firmado_path ? 'text-muted-foreground' : 'text-primary'}`}
+                        >
+                          {r.firmado_path ? 'Original' : 'Ver'} <ExternalLink className="size-3" strokeWidth={2} />
                         </button>
                         {canEdit && (
                           <button
@@ -252,4 +263,20 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
       )}
     </section>
   )
+}
+
+/** Si el empleado ya lo firmó por el link. El color va siempre con texto. */
+function EstadoFirma({ recibo: r }: { recibo: Recibo }) {
+  if (r.estado === 'firmado') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-subtle px-2 py-0.5 text-[11px] font-medium text-success-text">
+        <PenLine className="size-3" strokeWidth={2} />
+        {r.firmado_at ? `Firmó el ${fmtFechaAR(r.firmado_at)}` : 'Firmado'}
+      </span>
+    )
+  }
+  if (r.estado === 'anulado') {
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Anulado</span>
+  }
+  return <span className="rounded-full bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning-text">Sin firmar</span>
 }
