@@ -94,9 +94,9 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
   }
 
   async function handleEliminar(r: Recibo) {
-    const firmado = r.firmado_path ? '
-
-Ya está FIRMADO: se borra también la copia firmada y no se puede recuperar.' : ''
+    const firmado = r.firmado_path
+      ? '\n\nYa está FIRMADO: se borra también la copia firmada y no se puede recuperar.'
+      : ''
     if (!confirm(`¿Eliminar el comprobante de ${labelPeriodo(r.periodo)} (${TIPO_RECIBO_LABEL[r.tipo as TipoRecibo] ?? r.tipo})?${firmado}`)) return
     setBorrando(r.id)
     const res = await fetch(`/api/recibos?id=${r.id}`, { method: 'DELETE' })
