@@ -24,6 +24,7 @@
 // común), no esta función. Con 94 empleados sobra, pero el envío va por tandas
 // igual: ver `/api/recibos/onboarding`.
 // ============================================================
+import { createHash } from 'node:crypto'
 import nodemailer, { type Transporter } from 'nodemailer'
 
 /** Lo que ve quien recibe en vez de la dirección pelada. */
@@ -100,6 +101,23 @@ export function casillaMail(): string | null {
  */
 export function largoClave(): number {
   return limpiarClave(process.env.GMAIL_APP_PASSWORD).length
+}
+
+/**
+ * Los primeros 6 caracteres del sha256 de la clave cargada, ya limpia. null
+ * si no hay ninguna.
+ *
+ * Sirve para saber CUÁL clave está usando el servidor sin mostrarla: la vieja
+ * y la nueva miden 16 las dos, así que el largo no las distingue. El 03/12 la
+ * clave nueva andaba desde la compu y el servidor seguía rechazado, y no había
+ * forma de saber si Vercel tenía la nueva sin el redeploy o otra cosa. Se
+ * compara con la huella de la clave guardada en la compu, calculada igual.
+ * 24 bits de un hash no reconstruyen una clave de 16 letras.
+ */
+export function huellaClave(): string | null {
+  const clave = limpiarClave(process.env.GMAIL_APP_PASSWORD)
+  if (!clave) return null
+  return createHash('sha256').update(clave).digest('hex').slice(0, 6)
 }
 
 /**

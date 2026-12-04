@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { casillaMail, hayCanalMail, largoClave, limpiarClave } from './mail'
+import { casillaMail, hayCanalMail, huellaClave, largoClave, limpiarClave } from './mail'
 
 const original = { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD }
 
@@ -74,6 +74,21 @@ describe('hayCanalMail', () => {
     process.env.GMAIL_APP_PASSWORD = 'abcdefghijklmnop'
     expect(hayCanalMail()).toBe(false)
     expect(largoClave()).toBe(16)
+  })
+
+  it('la huella es la misma con o sin espacios, y cambia con la clave', () => {
+    process.env.GMAIL_APP_PASSWORD = 'abcd efgh ijkl mnop'
+    const conEspacios = huellaClave()
+    process.env.GMAIL_APP_PASSWORD = 'abcdefghijklmnop'
+    expect(huellaClave()).toBe(conEspacios)
+    expect(huellaClave()).toMatch(/^[0-9a-f]{6}$/)
+    process.env.GMAIL_APP_PASSWORD = 'abcdefghijklmnoq'
+    expect(huellaClave()).not.toBe(conEspacios)
+  })
+
+  it('sin clave no hay huella', () => {
+    delete process.env.GMAIL_APP_PASSWORD
+    expect(huellaClave()).toBeNull()
   })
 
   it('sin variables, no hay canal', () => {

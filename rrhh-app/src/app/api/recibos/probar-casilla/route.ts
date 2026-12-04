@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { sesionApi } from '@/lib/auth/session'
 import { RRHH_ROLES } from '@/lib/auth/roles'
 import { SIN_PERMISO_RECIBOS } from '@/modules/documentos/reglas'
-import { casillaMail, largoClave, urlApp, verificarCanal } from '@/lib/mail'
+import { casillaMail, huellaClave, largoClave, urlApp, verificarCanal } from '@/lib/mail'
 
 /**
  * Prueba la casilla de mail sin mandarle nada a nadie.
@@ -36,5 +36,7 @@ export async function POST() {
     url: urlApp(),
     // El largo, no la clave: ver `largoClave`.
     largoClave: largoClave(),
+    // Tampoco la clave: ver `huellaClave`.
+    huella: huellaClave(),
   })
 }

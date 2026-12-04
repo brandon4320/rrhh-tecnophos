@@ -156,7 +156,7 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
         // no nombra la casilla ni dice si la clave tiene el largo que debería,
         // y son las dos cosas que deciden dónde hay que ir a corregir.
         toast.error('Gmail no aceptó la casilla.', {
-          description: `${json.error} — Probó con ${json.casilla ?? 'ninguna casilla'} y una clave de ${json.largoClave} caracteres; una contraseña de aplicación tiene 16.`,
+          description: `${json.error} — Probó con ${json.casilla ?? 'ninguna casilla'} y una clave de ${json.largoClave} caracteres (huella ${json.huella ?? '—'}); una contraseña de aplicación tiene 16.`,
           duration: 20_000,
         })
       } else if (!json.url) {
@@ -166,7 +166,7 @@ export default function FirmasClient({ candidatos, canal }: { candidatos: Candid
         })
       } else {
         toast.success('El envío está listo.', {
-          description: `Manda desde ${json.casilla} y los links van a ${json.url}.`,
+          description: `Manda desde ${json.casilla} (huella ${json.huella ?? '—'}) y los links van a ${json.url}.`,
         })
       }
     } catch (e) {
