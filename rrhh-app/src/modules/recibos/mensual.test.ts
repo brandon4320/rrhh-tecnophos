@@ -15,17 +15,25 @@ describe('mesSiguiente', () => {
 })
 
 describe('destinoMensual', () => {
-  it('Tecnophos Rosario va al Mensual de Bahía Blanca, en la sede, en el mes siguiente', () => {
+  it('Tecnophos Rosario va a SU Mensual, en Recibos de sueldos, en el mes siguiente', () => {
     expect(destinoMensual(rec())).toEqual({
-      empresaSlug: 'tecnophos-bb',
+      empresaSlug: 'tecnophos-rosario',
       periodo: '2026-12-01',
-      carpeta: 'Recibos de sueldos/Rosario',
+      carpeta: 'Recibos de sueldos',
       nombreArchivo: 'PEREZ ANA 11-26.pdf',
     })
   })
 
-  it('Necochea, a su sede', () => {
-    expect(destinoMensual(rec({ empresaSlug: 'tecnophos-necochea' })).carpeta).toBe('Recibos de sueldos/Necochea')
+  it('Necochea, a su propio Mensual', () => {
+    const d = destinoMensual(rec({ empresaSlug: 'tecnophos-necochea' }))
+    expect(d.empresaSlug).toBe('tecnophos-necochea')
+    expect(d.carpeta).toBe('Recibos de sueldos')
+  })
+
+  it('Bahía Blanca, a su Mensual en la subcarpeta Bahía Blanca', () => {
+    const d = destinoMensual(rec({ empresaSlug: 'tecnophos-bb' }))
+    expect(d.empresaSlug).toBe('tecnophos-bb')
+    expect(d.carpeta).toBe('Recibos de sueldos/Bahía Blanca')
   })
 
   it('administración de Bahía Blanca, a Oficina (con o sin acento)', () => {
@@ -41,7 +49,7 @@ describe('destinoMensual', () => {
   })
 
   it('administración de Rosario NO va a Oficina: esa carpeta es solo de Bahía Blanca', () => {
-    expect(destinoMensual(rec({ sector: 'Administración' })).carpeta).toBe('Recibos de sueldos/Rosario')
+    expect(destinoMensual(rec({ sector: 'Administración' })).carpeta).toBe('Recibos de sueldos')
   })
 
   it('ADC queda en su empresa, en la carpeta del sector', () => {
@@ -58,7 +66,7 @@ describe('destinoMensual', () => {
   })
 
   it('aguinaldo y liquidación final, en su subcarpeta', () => {
-    expect(destinoMensual(rec({}, { tipo: 'sac' })).carpeta).toBe('Recibos de sueldos/Rosario/Aguinaldo')
+    expect(destinoMensual(rec({}, { tipo: 'sac' })).carpeta).toBe('Recibos de sueldos/Aguinaldo')
     expect(destinoMensual(rec({ empresaSlug: 'tecnophos-bb', sector: 'Administración' }, { tipo: 'liquidacion_final' })).carpeta)
       .toBe('Recibos de sueldos/Bahía Blanca/Oficina/Liquidación final')
   })
