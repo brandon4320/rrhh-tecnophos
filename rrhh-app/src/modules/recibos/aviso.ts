@@ -46,6 +46,12 @@ export interface FilaMailAviso {
   created_at: string
 }
 
+/** Un link de firma (aviso o bienvenida) y cuándo se entró por última vez con él. */
+export interface FilaTokenAviso {
+  empleado_id: string
+  ultimo_uso_at: string | null
+}
+
 export interface ReciboCorto {
   tipo: string
   periodo: string
@@ -70,6 +76,13 @@ export interface ConRecibos {
   /** El último aviso que salió al mail que tiene HOY y cubre lo cargado. */
   avisadoAt: string | null
   /**
+   * La última vez que entró a un link (puso su CUIL) después de que se cargó
+   * lo que tiene pendiente. Se mide desde la carga y no desde el último aviso:
+   * si entró con el primer link, un reenvío no lo vuelve a marcar "no entró".
+   * null = no entró (o no hay aviso): no vio el mail, le cayó en spam o no lo abrió.
+   */
+  entroAt: string | null
+  /**
    * El último aviso salió, pero a otra dirección: el mail se corrigió después
    * (casi siempre porque rebotó). Hay que mandarlo de nuevo y dar de baja ese.
    */
@@ -91,7 +104,8 @@ export function armarAvisos(
   empleados: FilaEmpleadoAviso[],
   recibos: FilaReciboAviso[],
   mails: FilaMailAviso[],
-  ahora: Date = new Date()
+  ahora: Date = new Date(),
+  tokens: FilaTokenAviso[] = []
 ): ConRecibos[] {
   const hoy = diaClaveAR(ahora)
   // Por instante, no por texto: dos ISO con distinto huso no se ordenan bien
@@ -117,6 +131,15 @@ export function armarAvisos(
     }
   }
 
+  // Cualquier link sirve para entrar (el del aviso y el de bienvenida muestran
+  // los mismos pendientes), así que vale el uso más nuevo de todos.
+  const entro = new Map<string, string>()
+  for (const t of tokens) {
+    if (!t.ultimo_uso_at) continue
+    const previo = entro.get(t.empleado_id)
+    if (!previo || ms(t.ultimo_uso_at) > ms(previo)) entro.set(t.empleado_id, t.ultimo_uso_at)
+  }
+
   const out: ConRecibos[] = []
   for (const e of empleados) {
     const suyos = porEmpleado.get(e.id)
@@ -140,6 +163,10 @@ export function armarAvisos(
       (!cargadoAt || ms(ultimo!.created_at) >= ms(cargadoAt) || diaClaveAR(ultimo!.created_at) === hoy)
     const f = fallo.get(e.id)
     const error = f && (!ultimo || ms(f.created_at) > ms(ultimo.created_at)) ? (f.error ?? 'Falló sin detalle') : null
+    const avisadoAt = cubre ? ultimo!.created_at : null
+    const uso = entro.get(e.id)
+    const desde = cargadoAt ?? avisadoAt
+    const entroAt = avisadoAt && desde && uso && ms(uso) >= ms(desde) ? uso : null
 
     out.push({
       id: e.id,
@@ -154,7 +181,8 @@ export function armarAvisos(
       pendientes: pend.map((r) => ({ tipo: r.tipo, periodo: r.periodo })),
       firmados: suyos.filter((r) => r.estado === 'firmado').length,
       cargadoAt,
-      avisadoAt: cubre ? ultimo!.created_at : null,
+      avisadoAt,
+      entroAt,
       avisoAOtra: aOtra,
       error,
     })
@@ -178,6 +206,22 @@ export function estadoAviso(c: ConRecibos): EstadoAviso {
 export function puedeAvisar(c: ConRecibos): boolean {
   const e = estadoAviso(c)
   return e === 'listo' || e === 'error'
+}
+
+/**
+ * ¿Se le puede REENVIAR el aviso? Ya se le mandó, sigue sin firmar y el último
+ * salió un día anterior: la base admite un aviso por persona por día
+ * (`recibo_mails_uno_por_dia_tipo`, migración 34), así que hoy no se puede.
+ * El link viejo sigue sirviendo; el reenvío manda uno nuevo para quien no
+ * encuentra el mail.
+ */
+export function puedeReenviar(c: ConRecibos, ahora: Date = new Date()): boolean {
+  return (
+    estadoAviso(c) === 'avisado' &&
+    Boolean(c.email) &&
+    c.tieneCuil &&
+    diaClaveAR(c.avisadoAt!) !== diaClaveAR(ahora)
+  )
 }
 
 export function resumenAvisos(cs: ConRecibos[]) {

@@ -3,13 +3,14 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CheckCircle, PaperPlaneTilt, PencilSimple, WarningCircle } from '@phosphor-icons/react'
+import { ArrowsClockwise, CheckCircle, PaperPlaneTilt, PencilSimple, WarningCircle } from '@phosphor-icons/react'
 import { Monograma } from '@/components/ui/monograma'
 import { coincide } from '@/lib/texto'
 import { mensajeError } from '@/lib/errores'
+import { fmtFechaAR } from '@/lib/fechas-ar'
 import { nombreDePila, rotuloPeriodo, rotuloTipo } from '@/modules/recibos/reglas'
 import { TANDA } from '@/modules/recibos/onboarding-servidor'
-import { estadoAviso, puedeAvisar, resumenAvisos, type ConRecibos, type EstadoAviso } from '@/modules/recibos/aviso'
+import { estadoAviso, puedeAvisar, puedeReenviar, resumenAvisos, type ConRecibos, type EstadoAviso } from '@/modules/recibos/aviso'
 import { cn } from '@/lib/utils'
 import ContactoHoja from './ContactoHoja'
 
@@ -20,6 +21,10 @@ import ContactoHoja from './ContactoHoja'
  * Los recibos los sube el lector desde la PC de sueldos; esta pantalla NO
  * carga nada. El aviso sale recién cuando alguien lo manda desde acá, después
  * de revisar lo cargado (ver modules/recibos/aviso.ts).
+ *
+ * A quien ya tiene el mail y no entró al link se le puede REENVIAR desde el
+ * día siguiente (filtro "No entraron"): "Elegir a todos" tilda los reenvíos
+ * solo en ese filtro y en "Mail enviado", nunca mezclados con los nuevos.
  *
  * Misma mecánica que la pestaña Firmas: tandas de {@link TANDA}, confirmación
  * en el lugar, y lo que se manda sale de la lista entera, no de lo filtrado.
@@ -47,12 +52,19 @@ const FILTROS = [
   { key: 'todos', label: 'Todos' },
   { key: 'listo', label: 'Sin enviar' },
   { key: 'avisado', label: 'Mail enviado' },
+  { key: 'noEntraron', label: 'No entraron' },
   { key: 'firmo', label: 'Firmó' },
   { key: 'falta', label: 'Faltan datos' },
 ] as const
 type Filtro = (typeof FILTROS)[number]['key']
 
 const nombreCompleto = (c: ConRecibos) => `${c.apellido ?? ''} ${c.nombre}`.trim()
+
+/** Primer aviso o reenvío: lo mismo que acepta /api/recibos/aviso. */
+const enviable = (c: ConRecibos) => puedeAvisar(c) || puedeReenviar(c)
+
+/** En estos filtros "Elegir a todos" tilda reenvíos; en el resto, avisos nuevos. */
+const FILTROS_DE_REENVIO: Filtro[] = ['avisado', 'noEntraron']
 
 /** "Sueldo mensual · Noviembre 2026" y, si hay más, "+1". */
 function Recibos({ c }: { c: ConRecibos }) {
@@ -84,19 +96,28 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
     () =>
       lista.filter((c) => {
         const e = estadoAviso(c)
-        const pasa = filtro === 'todos' || e === filtro || (filtro === 'listo' && e === 'error')
+        const pasa =
+          filtro === 'todos' ||
+          e === filtro ||
+          (filtro === 'listo' && e === 'error') ||
+          (filtro === 'noEntraron' && e === 'avisado' && !c.entroAt)
         return pasa && coincide(busqueda, nombreCompleto(c), c.empresa, c.email)
       }),
     [lista, filtro, busqueda]
   )
 
-  const elegibles = useMemo(() => visibles.filter(puedeAvisar), [visibles])
+  const elegibles = useMemo(
+    () => visibles.filter(FILTROS_DE_REENVIO.includes(filtro) ? (c) => puedeReenviar(c) : puedeAvisar),
+    [visibles, filtro]
+  )
   const todosElegidos = elegibles.length > 0 && elegibles.every((c) => elegidos.has(c.id))
 
   // ★ Lo que se MANDA sale de la lista entera, no de lo que se ve (mismo
   // motivo que en la pestaña Firmas): buscar un apellido después de tildar a
   // todos no puede dejar a los demás afuera sin avisar.
-  const aEnviar = useMemo(() => lista.filter((c) => elegidos.has(c.id) && puedeAvisar(c)), [lista, elegidos])
+  const aEnviar = useMemo(() => lista.filter((c) => elegidos.has(c.id) && enviable(c)), [lista, elegidos])
+  const reenvios = aEnviar.filter((c) => puedeReenviar(c)).length
+  const soloReenvios = aEnviar.length > 0 && reenvios === aEnviar.length
   const ocultos = aEnviar.length - aEnviar.filter((c) => visibles.includes(c)).length
 
   function alternarTodos() {
@@ -239,7 +260,7 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
           <tbody className="divide-y divide-border max-md:block">
             {visibles.map((c) => {
               const estado = estadoAviso(c)
-              const elegible = puedeAvisar(c)
+              const elegible = enviable(c)
               return (
                 <tr key={c.id} className={cn('max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:gap-y-0.5 max-md:py-2 max-md:pr-4 [&>td]:max-md:py-0', elegidos.has(c.id) && 'bg-accent/40')}>
                   <td className="px-4 py-2 max-md:row-span-2">
@@ -266,6 +287,14 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
                   </td>
                   <td className="px-3 py-2 max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end max-md:px-0">
                     <Pastilla estado={estado} />
+                    {estado === 'avisado' && c.avisadoAt && (
+                      <p className={cn('mt-1 whitespace-nowrap text-xs', c.entroAt ? 'text-muted-foreground' : 'text-warning-text')}>
+                        {fmtFechaAR(c.avisadoAt)} · {c.entroAt ? `entró el ${fmtFechaAR(c.entroAt)}` : 'no entró'}
+                      </p>
+                    )}
+                    {estado === 'avisado' && !elegible && c.email && c.tieneCuil && (
+                      <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground">Se puede reenviar mañana</p>
+                    )}
                     {estado === 'error' && <p className="mt-1 text-xs text-muted-foreground">{c.error}</p>}
                     {estado === 'falta' && (
                       <p className="mt-1 text-xs text-warning-text">{!c.email ? 'Sin mail' : 'Sin CUIL'}</p>
@@ -316,7 +345,9 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
               <>
                 <p className="flex items-center gap-2 text-sm font-medium">
                   <WarningCircle className="size-[18px] text-warning" weight="fill" />
-                  Les llega el aviso para firmar a {aEnviar.length} {aEnviar.length === 1 ? 'persona' : 'personas'}. ¿Va?
+                  {soloReenvios
+                    ? `Se le reenvía el aviso a ${aEnviar.length} ${aEnviar.length === 1 ? 'persona' : 'personas'}, con un link nuevo. ¿Va?`
+                    : `Les llega el aviso para firmar a ${aEnviar.length} ${aEnviar.length === 1 ? 'persona' : 'personas'}${reenvios ? ` (${reenvios} de nuevo)` : ''}. ¿Va?`}
                 </p>
                 <div className="flex gap-2">
                   <button
@@ -331,7 +362,7 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
                     onClick={enviar}
                     className="h-10 rounded-[10px] bg-primary px-4 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary-hover active:scale-[0.97]"
                   >
-                    Sí, enviar
+                    {soloReenvios ? 'Sí, reenviar' : 'Sí, enviar'}
                   </button>
                 </div>
               </>
@@ -356,8 +387,12 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
                     disabled={!canal}
                     className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary-hover disabled:opacity-50 active:scale-[0.97]"
                   >
-                    <PaperPlaneTilt className="size-[18px]" weight="bold" />
-                    Enviar recibos
+                    {soloReenvios ? (
+                      <ArrowsClockwise className="size-[18px]" weight="bold" />
+                    ) : (
+                      <PaperPlaneTilt className="size-[18px]" weight="bold" />
+                    )}
+                    {soloReenvios ? 'Reenviar' : 'Enviar recibos'}
                   </button>
                 </div>
               </>
