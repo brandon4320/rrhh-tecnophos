@@ -7,7 +7,7 @@ import { enviarMail, hayCanalMail, urlApp } from '@/lib/mail'
 import { linkDeFirma, mailAviso } from '@/modules/recibos/mail'
 import { crearToken } from '@/modules/recibos/servidor'
 import { darDeBajaEnviosAOtraCasilla, marcarMailError, reservarMail, revocarToken, TANDA } from '@/modules/recibos/onboarding-servidor'
-import { estadoAviso, puedeAvisar, TIPO_AVISO } from '@/modules/recibos/aviso'
+import { estadoAviso, puedeAvisar, puedeReenviar, TIPO_AVISO } from '@/modules/recibos/aviso'
 import { candidatosAviso } from '@/modules/recibos/aviso-servidor'
 
 /**
@@ -36,7 +36,7 @@ const UUID = /^[0-9a-f-]{36}$/i
 
 const MOTIVO: Record<string, string> = {
   firmo: 'Ya firmó todo',
-  avisado: 'Ya se le mandó',
+  avisado: 'Ya se le mandó hoy',
   falta: 'Le falta el mail o el CUIL',
 }
 
@@ -87,7 +87,9 @@ export async function POST(request: Request) {
       resultados.push({ id, estado: 'omitido', motivo: 'No tiene recibos para firmar' })
       continue
     }
-    if (!puedeAvisar(c) || !c.email) {
+    // Primer aviso, o reenvío a quien ya lo tiene de un día anterior y sigue
+    // sin firmar (no encuentra el mail). Hoy no: el tope es uno por día.
+    if (!(puedeAvisar(c) || puedeReenviar(c)) || !c.email) {
       resultados.push({ id, estado: 'omitido', motivo: MOTIVO[estadoAviso(c)] ?? 'No se le puede mandar' })
       continue
     }

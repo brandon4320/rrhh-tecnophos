@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  armarAvisos, desdeFirmadosVisibles, estadoAviso, puedeAvisar, resumenAvisos,
-  type FilaEmpleadoAviso, type FilaMailAviso, type FilaReciboAviso,
+  armarAvisos, desdeFirmadosVisibles, estadoAviso, puedeAvisar, puedeReenviar, resumenAvisos,
+  type FilaEmpleadoAviso, type FilaMailAviso, type FilaReciboAviso, type FilaTokenAviso,
 } from './aviso'
 import { BAJA_POR_CORRECCION } from './onboarding-servidor'
 
@@ -177,6 +177,63 @@ describe('resumenAvisos', () => {
       AHORA
     )
     expect(resumenAvisos(lista)).toEqual({ total: 4, firmaron: 1, avisados: 1, sinAvisar: 1, sinDatos: 1 })
+  })
+})
+
+describe('entró al link y reenvío', () => {
+  const uso = (ultimo_uso_at: string | null, empleado_id = 'e1'): FilaTokenAviso => ({ empleado_id, ultimo_uso_at })
+  const con = (tokens: FilaTokenAviso[], mails = [mail()], ahora = AHORA, e = emp()) =>
+    armarAvisos([e], [rec()], mails, ahora, tokens)[0]!
+
+  it('sin tokens usados: avisado y no entró', () => {
+    const c = con([uso(null)])
+    expect(estadoAviso(c)).toBe('avisado')
+    expect(c.entroAt).toBeNull()
+  })
+
+  it('entró después del aviso: se ve la fecha, con cualquier link', () => {
+    expect(con([uso('2026-12-06T10:00:00Z'), uso('2026-12-07T10:00:00Z')]).entroAt).toBe('2026-12-07T10:00:00Z')
+  })
+
+  it('haber entrado ANTES del aviso no cuenta (era por otro recibo)', () => {
+    expect(con([uso('2026-12-01T10:00:00Z')]).entroAt).toBeNull()
+  })
+
+  it('el uso de otro empleado no se mezcla', () => {
+    expect(con([uso('2026-12-07T10:00:00Z', 'otro')]).entroAt).toBeNull()
+  })
+
+  it('sin aviso no hay "entró"', () => {
+    expect(armarAvisos([emp()], [rec()], [], AHORA, [uso('2026-12-07T10:00:00Z')])[0]!.entroAt).toBeNull()
+  })
+
+  it('avisado un día anterior y sin firmar: se puede reenviar, no avisar de nuevo', () => {
+    const c = con([])
+    expect(puedeAvisar(c)).toBe(false)
+    expect(puedeReenviar(c, AHORA)).toBe(true)
+  })
+
+  it('avisado HOY (hora AR): no se puede reenviar', () => {
+    // 05/12 13:00 UTC = 10:00 AR; "ahora" 06/12 02:00 UTC = 05/12 23:00 AR, mismo día
+    expect(puedeReenviar(con([]), new Date('2026-12-06T02:00:00Z'))).toBe(false)
+    // 06/12 04:00 UTC = 06/12 01:00 AR: ya es otro día
+    expect(puedeReenviar(con([]), new Date('2026-12-06T04:00:00Z'))).toBe(true)
+  })
+
+  it('ya firmó todo: no hay reenvío', () => {
+    const c = armarAvisos([emp()], [rec({ estado: 'firmado' })], [mail()], AHORA)[0]!
+    expect(puedeReenviar(c, AHORA)).toBe(false)
+  })
+
+  it('sin mail o sin CUIL: no hay reenvío', () => {
+    expect(puedeReenviar(con([], [mail()], AHORA, emp({ email: null })), AHORA)).toBe(false)
+    expect(puedeReenviar(con([], [mail()], AHORA, emp({ tieneCuil: false })), AHORA)).toBe(false)
+  })
+
+  it('el mail se corrigió después del aviso: es un aviso nuevo, no un reenvío', () => {
+    const c = con([], [mail({ destinatario: 'vieja@example.com' })])
+    expect(puedeAvisar(c)).toBe(true)
+    expect(puedeReenviar(c, AHORA)).toBe(false)
   })
 })
 

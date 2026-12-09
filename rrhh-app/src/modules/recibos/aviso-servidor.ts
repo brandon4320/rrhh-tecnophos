@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { traerTodo } from '@/lib/paginar'
 import {
   armarAvisos, desdeFirmadosVisibles, TIPO_AVISO,
-  type ConRecibos, type FilaMailAviso, type FilaReciboAviso,
+  type ConRecibos, type FilaMailAviso, type FilaReciboAviso, type FilaTokenAviso,
 } from './aviso'
 
 interface Empresa {
@@ -37,7 +37,7 @@ export async function candidatosAviso(
 ): Promise<{ data: ConRecibos[]; error: null } | { data: null; error: { message: string } }> {
   const desde = desdeFirmadosVisibles(ahora)
 
-  const [empleados, recibos, mails, firmas] = await Promise.all([
+  const [empleados, recibos, mails, firmas, tokens] = await Promise.all([
     traerTodo<FilaEmpleado>((d, h) =>
       supabase
         .from('empleados')
@@ -73,12 +73,22 @@ export async function candidatosAviso(
     traerTodo<{ empleado_id: string }>((d, h) =>
       supabase.from('firmas_empleado').select('empleado_id').order('empleado_id').range(d, h)
     ),
+    // Solo los links con los que alguien entró: dicen si vio el mail.
+    traerTodo<FilaTokenAviso>((d, h) =>
+      supabase
+        .from('recibo_tokens')
+        .select('empleado_id, ultimo_uso_at')
+        .not('ultimo_uso_at', 'is', null)
+        .order('id', { ascending: true })
+        .range(d, h)
+    ),
   ])
 
   if (empleados.error) return { data: null, error: empleados.error }
   if (recibos.error) return { data: null, error: recibos.error }
   if (mails.error) return { data: null, error: mails.error }
   if (firmas.error) return { data: null, error: firmas.error }
+  if (tokens.error) return { data: null, error: tokens.error }
 
   const conFirma = new Set(firmas.data.map((f) => f.empleado_id))
   const filas = empleados.data.map((e) => ({
@@ -93,5 +103,5 @@ export async function candidatosAviso(
     empresaSlug: empresaDe(e.empresas)?.slug ?? '',
   }))
 
-  return { data: armarAvisos(filas, recibos.data, mails.data, ahora), error: null }
+  return { data: armarAvisos(filas, recibos.data, mails.data, ahora, tokens.data), error: null }
 }
