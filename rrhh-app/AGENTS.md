@@ -162,11 +162,12 @@ seteado = solo esa — ej. Soledad solo ve Tecnophos Rosario).
 > **`perfiles` es de solo lectura para los usuarios** (migración 22): se escribe SOLO con
 > el cliente admin (service role). Antes cualquiera podía hacerse admin con un PATCH.
 >
-> **Recibos de sueldo restringidos** (migración 23, 2026-10-03): solo los ve quien tiene
-> `perfiles.ve_recibos = true`. **Quién lo tiene NO vive en ningún archivo, solo en la tabla**:
-> al 2026-10-09 son Brandon, Mariano, Magali Villalba y Aylen Storm (las dos últimas las pidió
-> Agus para que pudieran cargar la documentación mensual). Esta línea se desactualiza sola:
-> el estado real sale de `select nombre, ve_recibos from perfiles order by nombre;`.
+> **Recibos de sueldo** (migración 23, 2026-10-03): solo los ve quien tiene
+> `perfiles.ve_recibos = true`. **Desde la migración 41 (09/12/2026, pedido de Agus) lo tienen
+> todos y viene prendido por defecto** en los usuarios nuevos; la RLS no cambió, así que sigue
+> haciendo falta ser RRHH y cada uno ve solo las empresas que ya ve (Soledad, Rosario). Para
+> sacárselo a alguien: `update perfiles set ve_recibos = false where …` (la 41 trae cómo volver
+> atrás). El estado real sale de `select nombre, ve_recibos from perfiles order by nombre;`.
 > Ojo: el permiso es UNO solo y da subir **Y** leer todos los recibos de las cuatro empresas;
 > no hay forma de habilitar la carga sin habilitar la lectura. Aplica a `recibos_sueldo` y a los
 > `documentos_mensuales` cuya carpeta raíz empieza con "recibo". `getSesion().veRecibos`
