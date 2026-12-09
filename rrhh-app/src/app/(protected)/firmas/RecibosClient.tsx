@@ -292,6 +292,9 @@ export default function RecibosClient({ lista, canal }: { lista: ConRecibos[]; c
                         {fmtFechaAR(c.avisadoAt)} · {c.entroAt ? `entró el ${fmtFechaAR(c.entroAt)}` : 'no entró'}
                       </p>
                     )}
+                    {estado === 'avisado' && !elegible && c.email && c.tieneCuil && (
+                      <p className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground">Se puede reenviar mañana</p>
+                    )}
                     {estado === 'error' && <p className="mt-1 text-xs text-muted-foreground">{c.error}</p>}
                     {estado === 'falta' && (
                       <p className="mt-1 text-xs text-warning-text">{!c.email ? 'Sin mail' : 'Sin CUIL'}</p>

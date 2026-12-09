@@ -195,7 +195,13 @@ describe('entró al link y reenvío', () => {
     expect(con([uso('2026-12-06T10:00:00Z'), uso('2026-12-07T10:00:00Z')]).entroAt).toBe('2026-12-07T10:00:00Z')
   })
 
-  it('haber entrado ANTES del aviso no cuenta (era por otro recibo)', () => {
+  it('entró después de la carga con el primer link: un reenvío no lo borra', () => {
+    const c = con([uso('2026-12-05T14:00:00Z')], [mail(), mail({ created_at: '2026-12-09T13:00:00Z' })])
+    expect(c.avisadoAt).toBe('2026-12-09T13:00:00Z')
+    expect(c.entroAt).toBe('2026-12-05T14:00:00Z')
+  })
+
+  it('haber entrado ANTES de la carga no cuenta (era por otro recibo)', () => {
     expect(con([uso('2026-12-01T10:00:00Z')]).entroAt).toBeNull()
   })
 

@@ -90,7 +90,10 @@ export async function POST(request: Request) {
     // Primer aviso, o reenvío a quien ya lo tiene de un día anterior y sigue
     // sin firmar (no encuentra el mail). Hoy no: el tope es uno por día.
     if (!(puedeAvisar(c) || puedeReenviar(c)) || !c.email) {
-      resultados.push({ id, estado: 'omitido', motivo: MOTIVO[estadoAviso(c)] ?? 'No se le puede mandar' })
+      // Un avisado al que después le borraron el mail o el CUIL no es "ya se
+      // le mandó hoy": le faltan datos.
+      const motivo = !c.email || !c.tieneCuil ? MOTIVO.falta : MOTIVO[estadoAviso(c)]
+      resultados.push({ id, estado: 'omitido', motivo: motivo ?? 'No se le puede mandar' })
       continue
     }
 

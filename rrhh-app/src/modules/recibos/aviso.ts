@@ -76,8 +76,10 @@ export interface ConRecibos {
   /** El último aviso que salió al mail que tiene HOY y cubre lo cargado. */
   avisadoAt: string | null
   /**
-   * La última vez que entró a un link (puso su CUIL) DESPUÉS de ese aviso.
-   * null = no entró: el mail no lo vio, le cayó en spam o no lo abrió.
+   * La última vez que entró a un link (puso su CUIL) después de que se cargó
+   * lo que tiene pendiente. Se mide desde la carga y no desde el último aviso:
+   * si entró con el primer link, un reenvío no lo vuelve a marcar "no entró".
+   * null = no entró (o no hay aviso): no vio el mail, le cayó en spam o no lo abrió.
    */
   entroAt: string | null
   /**
@@ -163,7 +165,8 @@ export function armarAvisos(
     const error = f && (!ultimo || ms(f.created_at) > ms(ultimo.created_at)) ? (f.error ?? 'Falló sin detalle') : null
     const avisadoAt = cubre ? ultimo!.created_at : null
     const uso = entro.get(e.id)
-    const entroAt = avisadoAt && uso && ms(uso) >= ms(avisadoAt) ? uso : null
+    const desde = cargadoAt ?? avisadoAt
+    const entroAt = avisadoAt && desde && uso && ms(uso) >= ms(desde) ? uso : null
 
     out.push({
       id: e.id,
