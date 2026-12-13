@@ -258,6 +258,20 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   a todo admin y le tocó a Marcelo Arias). El estado real:
   `select nombre, ve_pestcontrol from perfiles`). `getSesion().vePestcontrol` espeja la RLS en el menú
   (Recursos → Pestcontrol). Las tablas no están en `database.ts`: `modules/pestcontrol/db.ts::pdb()` castea.
+- **Planilla de accesos** (migración 43, 13/12/2026): `/accesos` (Administración → Accesos), donde
+  Brandon y Agus Alvarez anotan a qué sistemas y funciones va a entrar cada persona en la intranet
+  única. **Es una planilla: no cambia el permiso real de nadie en ningún sistema.** Tabla
+  `accesos_personas` (una fila por persona; `marcado` jsonb con la forma de la maqueta
+  `{rol, soloVer, recibos, acc}`; baja = `activo` false; `version` + trigger de sello para que dos
+  personas tocando la misma fila no se pisen: la acción guarda "si sigue en la versión que leí" y si
+  no devuelve `conflicto`). El catálogo de sistemas y funciones vive en código
+  (`modules/accesos/catalogo.ts`; no cambiar ids), las reglas en `modules/accesos/reglas.ts` (con
+  tests). Permiso por persona `perfiles.ve_accesos` (RLS `app_ve_accesos()`; hoy solo Administrador).
+  **Rol `accesos`** = usuario que SOLO entra a esta pantalla: no es RRHH (la RLS no le da nada), el
+  hub lo manda a `/accesos`, y la ruta vive en `src/app/(accesos)/` (fuera de `(protected)`, que lo
+  echaría) con un marco propio (`ShellAccesos`); la gente de Gestión la ve con el AppShell de siempre.
+  Se crea desde `/admin/usuarios` eligiendo el rol "Solo Accesos" (nace con `ve_accesos`). Los datos
+  iniciales (nombres y correos reales) NO están en el repo: se cargan aparte por SQL.
 - **Documentación mensual** (migración 17): `documentos_mensuales` colgada de `empresas`
   (`periodo` = primer día del mes, `carpeta` texto con `''` = archivos sueltos del mes, archivo en
   R2, `origen` manual|automatico, `clave_externa` única por empresa para que un proceso automático
@@ -468,13 +482,19 @@ Pedido de Brandon (22/10/2026): Gestión se ve igual que el **Sistema de Gestió
   una o varias (la última no se saca), con ARCOR aparte debajo de una raya. Lo tildado vive en la
   URL: `?empresa=a,b` (helpers en `src/lib/empresas-vistas.ts`); sin el parámetro son todas; lo
   último se recuerda en `localStorage.empresa_activa` para las pantallas que no dicen empresa.
-  Una sola tildada = el menú de esa empresa; varias = el menú general filtrado (Resumen general,
-  Empleados, Vencimientos y Flota filtran por la lista; dentro de esas pantallas ya no hay un
-  select de empresa: manda el menú).
-  Debajo, las vistas de lo elegido: **Menú** (Resumen, Empleados, Vencimientos), **Documentación**
-  (Habilitaciones = `?vista=documentacion`, Mensual = `/documentos`, Armar carpeta), **Recursos**
-  (Flota, Palas, Stock) y **Administración**. Con varias tildadas solo aparecen las que existen
-  para el grupo. Cambiar de empresa te deja en la MISMA pantalla (`destino()`). Abajo, la tarjeta de la
+  **El menú es el MISMO con una o con varias tildadas** (pedido de Brandon, 12/12/2026), armado
+  por `armarMenu` (`components/layout/menu.ts`, con tests): **Menú** (Resumen con una / Inicio con
+  varias, Empleados, Vencimientos, Firmas), **Documentación** (Habilitaciones, Mensual, Armar
+  carpeta), **Recursos** (Flota, Palas, Stock, Pestcontrol) y **Administración**. Inicio,
+  Empleados, Vencimientos, Flota y Firmas filtran por la lista (sin select de empresa: manda el
+  menú). Lo que es de UNA empresa (Habilitaciones = `/empresa/<slug>?vista=documentacion`, Mensual,
+  Armar carpeta, Palas, Stock, Pestcontrol) con varias abre su pantalla con `?empresa=a,b` y ahí
+  pide elegir una entre esas (`ElegirEmpresa` + `empresaElegida` de `lib/empresas-vistas.ts`;
+  Habilitaciones pasa por `/habilitaciones`, que solo elige y redirige): **nunca se entra sola en
+  una empresa que no se eligió**. Pestcontrol aparece con `vePestcontrol` y alguna empresa a la
+  vista que lo lleve, y su "elegí" lista solo esas. La hoja "Más" del celular muestra todo lo
+  que no está en la barra de abajo (Firmas incluida). Cambiar de empresa te deja en la MISMA
+  pantalla (`destino()`). Abajo, la tarjeta de la
   persona abre Inicio, tema y cerrar sesión. Sin rail de módulos (decisión de Brandon).
 - **Pendiente**: el módulo viejo `/comercial` (reemplazado por el CRM) sigue con su estética propia;
   no vale la pena migrarlo.
@@ -716,5 +736,6 @@ Argentina. Patrones obligatorios:
 - Slugs de empresa reservados: `recibos`, `documentos`, `docs`, `flota` (migraciones 18 y 20 lo imponen).
 - `AppShell` recuerda lo elegido solo entre empresas y "todas"; el portal ARCOR nunca queda
   como preferido (si no, /dashboard mostraba la sidebar de ARCOR). En las pantallas que
-  aceptan todas las empresas (`RUTAS_GLOBALES`: /dashboard, /empleados, /vencimientos,
-  /flota), **no tener `?empresa=` significa "todas"**, no "la última elegida".
+  aceptan varias empresas (`RUTAS_GLOBALES`: /dashboard, /empleados, /vencimientos, /flota,
+  /firmas, y las que piden elegir una: /documentos, /carpeta, /palas, /stock, /pestcontrol,
+  /habilitaciones), **no tener `?empresa=` significa "todas"**, no "la última elegida".

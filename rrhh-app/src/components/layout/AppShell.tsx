@@ -10,41 +10,25 @@ import { COOKIE_EMPRESA, paramEmpresas, slugsDe } from '@/lib/empresas-vistas'
 import {
   ArrowSquareOut,
   Bell,
-  Boat,
-  Bulldozer,
   CaretRight,
   CaretUpDown,
-  Certificate,
   Check,
   ClockCountdown,
-  ClockCounterClockwise,
   DotsThree,
   DotsThreeOutline,
-  FileZip,
-  FolderSimple,
   House,
   IdentificationBadge,
-  Users,
   MagnifyingGlass,
   Moon,
-  Package,
-  Pulse,
-  Signature,
-  ShippingContainer,
   SignOut,
   Sparkle,
-  SquaresFour,
   Sun,
-  Truck,
-  UploadSimple,
-  UserPlus,
-  type Icon,
 } from '@phosphor-icons/react'
-import { ENLACES_ARCOR } from '@/modules/arcor/enlaces'
 import { llevaPestcontrol } from '@/modules/pestcontrol/reglas'
 import { IconoEmpresa, IconosEmpresas, nombreCorto } from '@/components/ui/empresa'
 import { Hoja, HojaCabecera, BotonIcono } from '@/components/ui/hoja'
 import { Paleta, type PantallaPaleta } from '@/components/layout/Paleta'
+import { armarMenu, type Item } from '@/components/layout/menu'
 
 export interface EmpresaNav {
   id: string
@@ -60,7 +44,7 @@ interface Props {
   /** Muestra la entrada virtual "Tecnophos - ARCOR" (ver modules/arcor/acceso.ts). */
   arcor?: boolean
   /** superAdmin: admin sin empresa asignada (ve el Historial; misma regla que la RLS de `auditoria`). */
-  sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean }
+  sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean }
   /** Lo último elegido según la cookie (el server la lee): el menú sale armado igual que en el navegador. */
   guardadaServidor?: string | null
   children: React.ReactNode
@@ -81,11 +65,13 @@ function guardarPreferencia(valor: string) {
 /**
  * Pantallas generales: sin `?empresa=` muestran a TODAS las empresas y con `?empresa=a,b` a las
  * tildadas. En ellas la ausencia del filtro significa "todas", no "lo último que elegiste".
+ * Las de cada empresa (Mensual, Armar carpeta, Palas, Stock, Pestcontrol, Habilitaciones) también
+ * entran: con varias piden elegir una entre esas (`ElegirEmpresa`).
  */
-const RUTAS_GLOBALES = ['/dashboard', '/empleados', '/vencimientos', '/flota', '/firmas']
+const RUTAS_GLOBALES = ['/dashboard', '/empleados', '/vencimientos', '/flota', '/firmas', '/documentos', '/carpeta', '/palas', '/stock', '/pestcontrol', '/habilitaciones']
 
 /** Pantallas que existen por empresa con `?empresa=slug`: cambiar de empresa te deja en la misma. */
-const RUTAS_POR_EMPRESA = ['/empleados', '/vencimientos', '/flota', '/stock', '/documentos', '/carpeta', '/palas']
+const RUTAS_POR_EMPRESA = ['/empleados', '/vencimientos', '/flota', '/firmas', '/stock', '/documentos', '/carpeta', '/palas']
 
 /** Lo tildado se aplica después de un momento quieto (así prender dos no recarga dos veces), como en el CRM. */
 const ESPERA_SELECTOR = 650
@@ -107,8 +93,6 @@ function Casilla({ marcada }: { marcada: boolean }) {
   )
 }
 
-type Item = { key: string; label: string; href: string; icon: Icon; active: boolean; external?: boolean; cuenta?: number; ojo?: boolean }
-type Grupo = { titulo: string | null; items: Item[] }
 
 export default function AppShell({ empresas, arcor = false, sesion, guardadaServidor = null, children }: Props) {
   const pathname = usePathname()
@@ -186,16 +170,22 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
 
   /** A dónde ir con estas empresas: la MISMA pantalla si existe para ellas; si no, su portada. */
   function destino(lista: string[]): string {
+    // Pestcontrol solo existe en las empresas que lo llevan: si no queda ninguna, a la portada.
+    const conPestcontrol = empresas.some((e) => lista.includes(e.slug) && llevaPestcontrol(e))
+    const enHabilitaciones = pathname === '/habilitaciones' || (!!slugEnPath && searchParams.get('vista') === 'documentacion')
     if (lista.length === 1 && !enArcor) {
       const slug = lista[0]
-      if (RUTAS_POR_EMPRESA.includes(pathname)) return conEmpresa(slug)
-      if (slugEnPath && searchParams.get('vista') === 'documentacion') return `/empresa/${slug}?vista=documentacion`
+      if (RUTAS_POR_EMPRESA.includes(pathname) || (pathname === '/pestcontrol' && conPestcontrol)) return conEmpresa(slug)
+      if (enHabilitaciones) return `/empresa/${slug}?vista=documentacion`
       return `/empresa/${slug}`
     }
     if (lista.length === 1) return `/empresa/${lista[0]}`
     const valor = paramEmpresas(lista, todos)
+    const ruta = (r: string) => (valor ? `${r}?empresa=${valor}` : r)
+    if (enHabilitaciones) return ruta('/habilitaciones')
+    if (pathname === '/pestcontrol' && !conPestcontrol) return ruta('/dashboard')
     if (RUTAS_GLOBALES.includes(pathname)) return conEmpresa(valor)
-    return valor ? `/dashboard?empresa=${valor}` : '/dashboard'
+    return ruta('/dashboard')
   }
 
   /** Tildar o destildar una empresa. La última tildada no se saca: siempre se mira al menos una. */
@@ -220,104 +210,29 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
     startTransition(() => router.push('/arcor'))
   }
 
-  const esAdmin = sesion.rol === 'admin'
-
   // `usePathname()` no incluye la query: Resumen y Habilitaciones comparten pathname
   // y se distinguen por ?vista= (mismo criterio que `empresa/[slug]/page.tsx`).
-  const enEmpresa = !!una && pathname === `/empresa/${una.slug}`
   const enDocumentacion = searchParams.get('vista') === 'documentacion'
 
-  const grupos: Grupo[] = []
-  if (enArcor && arcor) {
-    grupos.push({
-      titulo: null,
-      items: [
-        { key: 'resumen', label: 'Resumen', href: '/arcor', icon: SquaresFour, active: pathname === '/arcor' },
-        { key: 'actividad', label: 'Actividad', href: '/arcor/actividad', icon: Pulse, active: pathname.startsWith('/arcor/actividad') },
-        { key: 'alertas', label: 'Alertas', href: '/arcor/alertas', icon: Bell, active: pathname.startsWith('/arcor/alertas') },
-        { key: 'contenedores', label: 'Contenedores', href: '/arcor/contenedores', icon: ShippingContainer, active: pathname.startsWith('/arcor/contenedores') },
-        // La operación (subir/corregir certificados) vive en el sistema externo: se abre aparte.
-        { key: 'carga', label: 'Carga manual', href: ENLACES_ARCOR.cargar, icon: UploadSimple, active: false, external: true },
-      ],
-    })
-  } else if (!una) {
-    // Varias (o todas): solo lo que existe para el grupo. Habilitaciones, documentación
-    // mensual y stock son de cada empresa: se ven tildando una sola.
-    grupos.push(
-      {
-        titulo: null,
-        items: [
-          // "Resumen general" pasó a llamarse Inicio: junta el hub y el dashboard (overhaul 18/11).
-          { key: 'resumen', label: 'Inicio', href: conVistas('/dashboard'), icon: House, active: pathname.startsWith('/dashboard') },
-          { key: 'empleados', label: 'Empleados', href: conVistas('/empleados'), icon: IdentificationBadge, active: pathname.startsWith('/empleados'), cuenta: empleadosVistos },
-          { key: 'vencimientos', label: 'Vencimientos', href: conVistas('/vencimientos'), icon: ClockCountdown, active: pathname.startsWith('/vencimientos'), cuenta: vencidosVistos, ojo: true },
-          // Firmas de recibos: lo ve solo quien tiene `ve_recibos`, igual que la RLS de la migración 31.
-          ...(sesion.veRecibos ? [{ key: 'firmas', label: 'Firmas', href: conVistas('/firmas'), icon: Signature, active: pathname.startsWith('/firmas') }] : []),
-        ],
-      },
-      {
-        titulo: 'Recursos',
-        items: [
-          { key: 'flota', label: 'Flota', href: conVistas('/flota'), icon: Truck, active: pathname.startsWith('/flota') },
-        ],
-      }
-    )
-  } else {
-    const activa = una
-    grupos.push(
-      {
-        titulo: null,
-        items: [
-          { key: 'resumen', label: 'Resumen', href: `/empresa/${activa.slug}`, icon: House, active: enEmpresa && !enDocumentacion },
-          { key: 'empleados', label: 'Empleados', href: `/empleados?empresa=${activa.slug}`, icon: IdentificationBadge, active: pathname.startsWith('/empleados'), cuenta: empleadosVistos },
-          { key: 'vencimientos', label: 'Vencimientos', href: `/vencimientos?empresa=${activa.slug}`, icon: ClockCountdown, active: pathname.startsWith('/vencimientos'), cuenta: vencidosVistos, ojo: true },
-          // Firmas de recibos: lo ve solo quien tiene `ve_recibos`, igual que la RLS de la migración 31.
-          ...(sesion.veRecibos ? [{ key: 'firmas', label: 'Firmas', href: `/firmas?empresa=${activa.slug}`, icon: Signature, active: pathname.startsWith('/firmas') }] : []),
-        ],
-      },
-      {
-        titulo: 'Documentación',
-        items: [
-          // Habilitaciones de la empresa, programas de seguridad, vehículos y equipos.
-          { key: 'documentacion', label: 'Habilitaciones', href: `/empresa/${activa.slug}?vista=documentacion`, icon: Certificate, active: enEmpresa && enDocumentacion },
-          // Carpetas del mes: F931, ART, SVO, recibos…
-          { key: 'documentos', label: 'Mensual', href: `/documentos?empresa=${activa.slug}`, icon: FolderSimple, active: pathname.startsWith('/documentos') },
-          // ZIP con la documentación elegida de personas, vehículos y empresa, para mandar a una planta.
-          { key: 'carpeta', label: 'Armar carpeta', href: `/carpeta?empresa=${activa.slug}`, icon: FileZip, active: pathname.startsWith('/carpeta') },
-        ],
-      },
-      {
-        titulo: 'Recursos',
-        items: [
-          { key: 'flota', label: 'Flota', href: `/flota?empresa=${activa.slug}`, icon: Truck, active: pathname.startsWith('/flota') },
-          // Maquinaria pesada con ficha y documentación. Hoy solo ADC tiene palas, pero
-          // la entrada va para todas: la pantalla funciona igual y así no hay un slug
-          // escrito a mano en el menú que haya que recordar si mañana compran una.
-          { key: 'palas', label: 'Palas cargadoras', href: `/palas?empresa=${activa.slug}`, icon: Bulldozer, active: pathname.startsWith('/palas') },
-          { key: 'stock', label: 'Stock', href: `/stock?empresa=${activa.slug}`, icon: Package, active: pathname.startsWith('/stock') },
-          // Stock de fumigación de barcos: solo en las empresas que lo llevan y para quien tiene
-          // `ve_pestcontrol`, igual que la RLS de la migración 37.
-          ...(sesion.vePestcontrol && llevaPestcontrol(activa)
-            ? [{ key: 'pestcontrol', label: 'Pestcontrol', href: `/pestcontrol?empresa=${activa.slug}`, icon: Boat, active: pathname.startsWith('/pestcontrol') }]
-            : []),
-        ],
-      }
-    )
-  }
+  // Las mismas secciones con una empresa que con varias (components/layout/menu.ts, con tests).
+  const grupos = armarMenu({
+    pathname,
+    vista: searchParams.get('vista'),
+    arcor: enArcor && arcor,
+    una,
+    vistas: empresasVistas,
+    paramVistas,
+    empleados: empleadosVistos,
+    vencidos: vencidosVistos,
+    sesion,
+  })
 
-  if (esAdmin) {
-    grupos.push({
-      titulo: 'Administración',
-      items: [
-        // El alta se abre en una hoja sobre Empleados (/admin/empleados/nuevo sigue existiendo).
-        { key: 'nuevo-empleado', label: 'Nuevo empleado', href: una ? `/empleados?empresa=${una.slug}&nuevo=1` : '/empleados?nuevo=1', icon: UserPlus, active: pathname.startsWith('/admin/empleados') },
-        { key: 'usuarios', label: 'Usuarios', href: '/admin/usuarios', icon: Users, active: pathname.startsWith('/admin/usuarios') },
-        // Quién cargó o cambió cada cosa (tabla `auditoria`): solo el administrador general.
-        ...(sesion.superAdmin ? [{ key: 'historial', label: 'Historial', href: '/admin/historial', icon: ClockCounterClockwise, active: pathname.startsWith('/admin/historial') }] : []),
-      ],
-    })
-  }
-
+  // Celular: la barra de abajo lleva Inicio/Resumen, Empleados y Vencimientos; el resto del menú
+  // (Firmas incluida) va en la hoja "Más", con las mismas secciones que la barra lateral.
+  const EN_BARRA = ['resumen', 'empleados', 'vencimientos']
+  const gruposMas = grupos
+    .map((g, i) => (i === 0 ? { ...g, items: g.items.filter((it) => !EN_BARRA.includes(it.key)) } : g))
+    .filter((g) => g.items.length > 0)
 
   const oscuro = montado && resolvedTheme === 'dark'
   const alternarTema = () => setTheme(oscuro ? 'light' : 'dark')
@@ -625,7 +540,7 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
               <div className="overflow-hidden rounded-[16px] border border-border [&>*+*]:border-t [&>*+*]:border-divisor">{menuEmpresas}</div>
             </section>
           )}
-          {grupos.slice(1).map((g, i) => (
+          {gruposMas.map((g, i) => (
             <section key={g.titulo ?? i}>
               <h4 className="mb-3 text-base font-medium tracking-[-0.01em]">{g.titulo ? g.titulo[0] + g.titulo.slice(1).toLowerCase() : 'Menú'}</h4>
               <div className="overflow-hidden rounded-[16px] border border-border">
@@ -682,12 +597,14 @@ function tituloDe(pathname: string, documentacion: boolean, arcor: boolean): str
     ['/firmas', 'Firmas de recibos'],
     ['/flota', 'Flota'],
     ['/palas', 'Palas cargadoras'],
+    ['/habilitaciones', 'Habilitaciones'],
     ['/stock', 'Stock'],
     ['/pestcontrol', 'Pestcontrol'],
     ['/admin/empleados', 'Nuevo empleado'],
     ['/admin/usuarios', 'Usuarios'],
     ['/admin/historial', 'Historial'],
     ['/admin/ajustes', 'Ajustes'],
+    ['/accesos', 'Accesos'],
     ['/cuenta', 'Conectar una IA'],
   ]
   if (pathname.startsWith('/empresa/')) return documentacion ? 'Habilitaciones' : 'Resumen'

@@ -20,6 +20,8 @@ export interface Sesion {
   veRecibos: boolean
   /** Puede ver Pestcontrol (perfiles.ve_pestcontrol; la RLS de la migración 37 lo exige). */
   vePestcontrol: boolean
+  /** Puede usar la planilla de accesos (perfiles.ve_accesos; la RLS de la migración 43 lo exige). */
+  veAccesos: boolean
 }
 
 /** Sesión actual (o null). Cacheada por request para no repetir queries. */
@@ -52,6 +54,7 @@ export const getSesion = cache(async (): Promise<Sesion | null> => {
     empresaAcceso: perfil.empresa_acceso ?? null,
     veRecibos: perfil.ve_recibos === true,
     vePestcontrol: (perfil as { ve_pestcontrol?: boolean }).ve_pestcontrol === true,
+    veAccesos: (perfil as { ve_accesos?: boolean }).ve_accesos === true,
   }
 })
 
