@@ -1,9 +1,10 @@
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo } from '@/modules/documentos/reglas'
 import { traerTodo } from '@/lib/paginar'
+import { empresaElegida } from '@/lib/empresas-vistas'
+import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import DocumentosClient from './DocumentosClient'
 
 export const dynamic = 'force-dynamic'
@@ -24,26 +25,11 @@ export default async function DocumentosPage({
     supabase.from('empresas').select('id, nombre, slug').order('nombre'),
     getSesion(),
   ])
-  const lista = empresas ?? []
-  const empresaSel = (empresa ? lista.find((e) => e.slug === empresa) : undefined) ?? (lista.length === 1 ? lista[0] : undefined)
+  // Con varias empresas a la vista (`?empresa=a,b` o ninguna), se elige una entre esas.
+  const { elegida: empresaSel, opciones } = empresaElegida(empresa, empresas ?? [])
 
   if (!empresaSel) {
-    return (
-      <div className="px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
-        <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Documentación mensual</h1>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {lista.map((e) => (
-            <Link
-              key={e.id}
-              href={`/documentos?empresa=${e.slug}`}
-              className="rounded-2xl border border-border bg-card px-5 py-4 text-sm font-medium transition-colors hover:bg-muted shadow-tarjeta"
-            >
-              {e.nombre}
-            </Link>
-          ))}
-        </div>
-      </div>
-    )
+    return <ElegirEmpresa titulo="Documentación mensual" empresas={opciones} href={(slug) => `/documentos?empresa=${slug}`} />
   }
 
   // Año en hora Argentina (Vercel corre en UTC: el 31/12 a la noche ya sería el año siguiente).
