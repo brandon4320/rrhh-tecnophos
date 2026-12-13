@@ -34,6 +34,7 @@ export const GRUPOS: Record<string, { etiqueta: string; tablas: string[] }> = {
   pestcontrol: { etiqueta: 'Pestcontrol', tablas: ['pest_insumos', 'pest_movimientos', 'pest_lineas', 'pest_adjuntos'] },
   documentacion: { etiqueta: 'Documentación mensual', tablas: ['documentos_mensuales'] },
   usuarios: { etiqueta: 'Usuarios', tablas: ['perfiles'] },
+  accesos: { etiqueta: 'Planilla de accesos', tablas: ['accesos_personas'] },
   otros: { etiqueta: 'Empresas y ajustes', tablas: ['empresas', 'sectores', 'activo_secciones', 'config'] },
 }
 
@@ -64,6 +65,7 @@ const QUE: Record<string, string> = {
   pest_lineas: 'la cantidad de un movimiento de Pestcontrol',
   pest_adjuntos: 'el comprobante de Pestcontrol',
   stock_movimientos: 'el movimiento de stock',
+  accesos_personas: 'a la persona de la planilla de accesos',
 }
 
 /** "cargó el certificado", "dio de baja al empleado", "resolvió la novedad"… (sin el nombre del registro). */
@@ -103,6 +105,10 @@ const CAMPOS: Record<string, string> = {
   stock_minimo: 'Stock mínimo',
   precio_unitario: 'Precio unitario',
   ve_recibos: 'Ve recibos de sueldo',
+  ve_accesos: 'Ve la planilla de accesos',
+  marcado: 'Accesos marcados',
+  usuarios_hoy: 'Usuarios de hoy que se cierran',
+  login: 'Entra con',
   rol: 'Rol',
   resolucion: 'Resolución',
   descripcion: 'Descripción',
@@ -117,7 +123,7 @@ const CAMPOS: Record<string, string> = {
 }
 
 /** Campos que no aportan en un cambio (se mueven solos o son técnicos). */
-const OCULTOS = new Set(['id', 'created_at', 'uploaded_at', 'km_actualizado_at', 'horometro_actualizado_at', 'path', 'mime_type', 'size_bytes'])
+const OCULTOS = new Set(['version', 'actualizado_por', 'actualizado_por_nombre', 'id', 'created_at', 'uploaded_at', 'km_actualizado_at', 'horometro_actualizado_at', 'path', 'mime_type', 'size_bytes'])
 
 export function nombreCampo(campo: string): string {
   if (CAMPOS[campo]) return CAMPOS[campo]
@@ -200,6 +206,8 @@ export function hrefDe(f: Pick<FilaAuditoria, 'tabla' | 'accion' | 'registro_id'
       return slug ? `/empresa/${slug}?vista=documentacion` : null
     case 'perfiles':
       return '/admin/usuarios'
+    case 'accesos_personas':
+      return '/accesos'
     default:
       return null
   }

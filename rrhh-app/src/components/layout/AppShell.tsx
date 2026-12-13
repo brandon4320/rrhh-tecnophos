@@ -30,6 +30,7 @@ import {
   Package,
   Pulse,
   Signature,
+  ShieldCheck,
   ShippingContainer,
   SignOut,
   Sparkle,
@@ -60,7 +61,7 @@ interface Props {
   /** Muestra la entrada virtual "Tecnophos - ARCOR" (ver modules/arcor/acceso.ts). */
   arcor?: boolean
   /** superAdmin: admin sin empresa asignada (ve el Historial; misma regla que la RLS de `auditoria`). */
-  sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean }
+  sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean }
   /** Lo último elegido según la cookie (el server la lee): el menú sale armado igual que en el navegador. */
   guardadaServidor?: string | null
   children: React.ReactNode
@@ -314,6 +315,8 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
         { key: 'usuarios', label: 'Usuarios', href: '/admin/usuarios', icon: Users, active: pathname.startsWith('/admin/usuarios') },
         // Quién cargó o cambió cada cosa (tabla `auditoria`): solo el administrador general.
         ...(sesion.superAdmin ? [{ key: 'historial', label: 'Historial', href: '/admin/historial', icon: ClockCounterClockwise, active: pathname.startsWith('/admin/historial') }] : []),
+        // Planilla de accesos de la intranet (perfiles.ve_accesos, migración 43).
+        ...(sesion.veAccesos ? [{ key: 'accesos', label: 'Accesos', href: '/accesos', icon: ShieldCheck, active: pathname.startsWith('/accesos') }] : []),
       ],
     })
   }
@@ -688,6 +691,7 @@ function tituloDe(pathname: string, documentacion: boolean, arcor: boolean): str
     ['/admin/usuarios', 'Usuarios'],
     ['/admin/historial', 'Historial'],
     ['/admin/ajustes', 'Ajustes'],
+    ['/accesos', 'Accesos'],
     ['/cuenta', 'Conectar una IA'],
   ]
   if (pathname.startsWith('/empresa/')) return documentacion ? 'Habilitaciones' : 'Resumen'

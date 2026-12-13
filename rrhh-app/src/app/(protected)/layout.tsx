@@ -66,7 +66,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
       empresas={nav}
       arcor={puedeVerArcor(sesion)}
       guardadaServidor={leerCookie(galletas.get(COOKIE_EMPRESA)?.value)}
-      sesion={{ nombre: sesion.nombre, email: sesion.email, rol: sesion.rol, superAdmin: sesion.rol === 'admin' && !sesion.empresaAcceso, veRecibos: sesion.veRecibos, vePestcontrol: sesion.vePestcontrol }}
+      sesion={{ nombre: sesion.nombre, email: sesion.email, rol: sesion.rol, superAdmin: sesion.rol === 'admin' && !sesion.empresaAcceso, veRecibos: sesion.veRecibos, vePestcontrol: sesion.vePestcontrol, veAccesos: sesion.veAccesos }}
     >
       {children}
     </AppShell>

@@ -15,6 +15,8 @@ export const ROLES = [
   'gerente_comercial', // gestiona equipo comercial completo
   'vendedor', // ve y opera solo lo propio
   'asistente_comercial', // carga datos operativos, no cierra proyectos
+  // --- planilla de accesos (migración 43) ---
+  'accesos', // solo entra a /accesos (con perfiles.ve_accesos); no es RRHH: la RLS no le da nada más
 ] as const
 
 export type Rol = (typeof ROLES)[number]

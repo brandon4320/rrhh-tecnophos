@@ -4,6 +4,7 @@ import { LogOut, IdCard, ClipboardList, BriefcaseBusiness, ChevronRight, LayoutD
 import { requireSesion } from '@/lib/auth/session'
 import { modulosPara } from '@/config/modules'
 import { puedeVerArcor } from '@/modules/arcor/acceso'
+import { esSoloAccesos } from '@/modules/accesos/acceso'
 import { createClient } from '@/lib/supabase/server'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -30,6 +31,8 @@ export default async function HubPage() {
     requireSesion(),
     supabase.from('empresas').select('id, nombre, slug').order('nombre'),
   ])
+  // Rol `accesos` (migración 43): su único lugar es la planilla de accesos.
+  if (esSoloAccesos(sesion.rol)) redirect('/accesos')
   const puedeArcor = puedeVerArcor(sesion)
   // ARCOR exige además ver todas las empresas (puedeVerArcor espeja la RLS): para un
   // usuario con empresa_acceso no cuenta como módulo disponible.
