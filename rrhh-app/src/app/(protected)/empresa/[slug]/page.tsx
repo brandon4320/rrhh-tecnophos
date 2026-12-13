@@ -15,21 +15,12 @@ import VehiculosClient from './VehiculosClient'
 import EquiposClient from './EquiposClient'
 import { CATEGORIA_PALAS } from '@/modules/palas/reglas'
 import EmpresaCertsClient from './EmpresaCertsClient'
+import { LogoEmpresa, tieneLogo } from '@/components/ui/empresa'
 
 interface CertFecha {
   fecha_vencimiento?: string | null
   alerta_dias?: number | null
   created_at?: string | null
-}
-
-// Logo completo de cada empresa para el encabezado del Resumen (las sedes de Tecnophos comparten
-// marca y se distinguen por el nombre de la sede al lado). Sin logo, queda el nombre como título.
-const LOGO_HERO: Record<string, { src: string; alto: string }> = {
-  adc: { src: '/logo-adc.png', alto: 'h-16' },
-  serviwhite: { src: '/logo-serviwhite.png', alto: 'h-8' },
-}
-function logoHero(slug: string) {
-  return slug.startsWith('tecnophos') ? { src: '/logo-tecnophos.svg', alto: 'h-12' } : LOGO_HERO[slug] ?? null
 }
 
 function peorEstado(certs: CertFecha[]): EstadoVencimiento {
@@ -388,7 +379,7 @@ export default async function EmpresaPage({
     </div>
   )
 
-  const logo = logoHero(slug)
+  const logo = tieneLogo(slug)
   const sede = slug.startsWith('tecnophos') ? empresa.nombre.replace(/^Tecnophos\s+/i, '') : null
 
   return (
@@ -400,8 +391,7 @@ export default async function EmpresaPage({
             {logo ? (
               <div className="flex items-center gap-4">
                 <h1 className="sr-only">{empresa.nombre}</h1>
-                {/* eslint-disable-next-line @next/next/no-img-element -- logo chico, sin optimizar */}
-                <img src={logo.src} alt="" className={`${logo.alto} w-auto max-w-[260px] object-contain`} />
+                <LogoEmpresa slug={slug} />
                 {sede && (
                   <span className="border-l border-border-strong pl-4 text-xl font-semibold tracking-[-0.015em] text-texto-2" aria-hidden>
                     {sede}

@@ -12,6 +12,7 @@ import { abrirArchivo, borrarArchivo, subirArchivosACertificado } from '@/lib/ar
 import {
   ALERTA_DIAS_DEFECTO, ALERTA_DIAS_MAX, AVISO_SIN_VENCIMIENTO, alertaComoTexto, useEnfocarAlAbrir, validarAlertaDias,
 } from '@/lib/formularios'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 interface Archivo {
   id: string
@@ -339,7 +340,7 @@ export default function EmpresaCertsClient({
               disabled={savingNew}
               className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] transition-[background-color,transform] active:scale-[0.97]"
             >
-              {savingNew ? 'Guardando...' : `Agregar ${etiqueta}`}
+              <Etiquetas actual={savingNew ? 'Guardando...' : `Agregar ${etiqueta}`} todas={['Guardando...', `Agregar ${etiqueta}`]} />
             </button>
             <button
               type="button"
@@ -448,7 +449,7 @@ export default function EmpresaCertsClient({
                           disabled={saving}
                           className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] transition-[background-color,transform] active:scale-[0.97]"
                         >
-                          {saving ? 'Guardando...' : 'Guardar cambios'}
+                          <Etiquetas actual={saving ? 'Guardando...' : 'Guardar cambios'} todas={['Guardando...', 'Guardar cambios']} />
                         </button>
                         <button
                           type="button"
@@ -492,7 +493,7 @@ export default function EmpresaCertsClient({
                       )}
                       {canEdit && (
                         <label className="inline-flex cursor-pointer items-center rounded-md border border-input px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
-                          {uploadingCert === cert.id ? 'Subiendo…' : '+ Adjuntar'}
+                          <Etiquetas actual={uploadingCert === cert.id ? 'Subiendo…' : '+ Adjuntar'} todas={['Subiendo…', '+ Adjuntar']} />
                           <input
                             type="file"
                             multiple

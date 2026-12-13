@@ -285,6 +285,11 @@
   * {
     border-color: var(--border);
   }
+  /* Lugar fijo para la barra de desplazamiento (Windows): pasar de una pantalla corta a una larga,
+     o que lleguen los datos y la página pase a tener scroll, no corre todo 15 px a la izquierda. */
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
     background-color: var(--background);
     color: var(--foreground);

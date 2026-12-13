@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { cerrarSesion } from '@/app/actions/sesion'
 import { cn } from '@/lib/utils'
-import { paramEmpresas, slugsDe } from '@/lib/empresas-vistas'
+import { COOKIE_EMPRESA, paramEmpresas, slugsDe } from '@/lib/empresas-vistas'
 import {
   ArrowSquareOut,
   Bell,
@@ -61,11 +61,22 @@ interface Props {
   arcor?: boolean
   /** superAdmin: admin sin empresa asignada (ve el Historial; misma regla que la RLS de `auditoria`). */
   sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean }
+  /** Lo último elegido según la cookie (el server la lee): el menú sale armado igual que en el navegador. */
+  guardadaServidor?: string | null
   children: React.ReactNode
 }
 
 /** Lo último elegido en el selector (slugs separados por coma; versiones viejas guardaban un slug o "todas"). */
 const STORAGE_KEY = 'empresa_activa'
+/**
+ * Mismo valor en una cookie, para que el server arme el menú con lo elegido: si solo estuviera en
+ * localStorage, el server dibujaba el menú de todas y al hidratar saltaba al de la empresa
+ * (grupos, selector y migas corridos). Ver (protected)/layout.tsx.
+ */
+function guardarPreferencia(valor: string) {
+  try { localStorage.setItem(STORAGE_KEY, valor) } catch { /* sin preferencia */ }
+  document.cookie = `${COOKIE_EMPRESA}=${encodeURIComponent(valor)}; path=/; max-age=31536000; samesite=lax`
+}
 
 /**
  * Pantallas generales: sin `?empresa=` muestran a TODAS las empresas y con `?empresa=a,b` a las
@@ -99,7 +110,7 @@ function Casilla({ marcada }: { marcada: boolean }) {
 type Item = { key: string; label: string; href: string; icon: Icon; active: boolean; external?: boolean; cuenta?: number; ojo?: boolean }
 type Grupo = { titulo: string | null; items: Item[] }
 
-export default function AppShell({ empresas, arcor = false, sesion, children }: Props) {
+export default function AppShell({ empresas, arcor = false, sesion, guardadaServidor = null, children }: Props) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const empresaEnQuery = searchParams.get('empresa')
@@ -107,7 +118,7 @@ export default function AppShell({ empresas, arcor = false, sesion, children }: 
   const { resolvedTheme, setTheme } = useTheme()
   // En el server no hay tema ni localStorage: lo que depende de eso espera al navegador.
   const montado = useSyncExternalStore(sinSuscripcion, () => true, () => false)
-  const guardada = useSyncExternalStore(sinSuscripcion, leerGuardada, () => null)
+  const guardada = useSyncExternalStore(sinSuscripcion, leerGuardada, () => guardadaServidor)
   // Cada menú queda abierto en la pantalla donde se abrió: cambiar de pantalla lo cierra solo.
   const [selectorAbiertoEn, setSelectorAbiertoEn] = useState<string | null>(null)
   const [usuarioAbiertoEn, setUsuarioAbiertoEn] = useState<string | null>(null)
@@ -143,9 +154,10 @@ export default function AppShell({ empresas, arcor = false, sesion, children }: 
   // Recordar lo que dice la URL, para las pantallas que no dicen nada.
   const recordar = elegidasUrl?.join(',') ?? null
   useEffect(() => {
-    if (!recordar) return
-    try { localStorage.setItem(STORAGE_KEY, recordar) } catch { /* sin preferencia */ }
-  }, [recordar])
+    if (recordar) guardarPreferencia(recordar)
+    // Quien ya tenía lo elegido solo en localStorage (antes de la cookie): se copia una vez.
+    else if (guardada && guardada !== guardadaServidor) guardarPreferencia(guardada)
+  }, [recordar, guardada, guardadaServidor])
   const preferidas = guardada === 'todas' ? todos : slugsDe(guardada, todos)
 
   const elegidas = elegidasUrl ?? (preferidas.length ? preferidas : todos)
@@ -485,7 +497,8 @@ export default function AppShell({ empresas, arcor = false, sesion, children }: 
           >
             <MagnifyingGlass size={17} aria-hidden />
             <span className="max-xl:hidden">Buscar</span>
-            <kbd className="ml-auto rounded-md border border-border bg-card px-1 font-mono text-[11px] text-muted-foreground max-xl:hidden">⌘K</kbd>
+            {/* Ancho fijo: la mono llega tarde (no se precarga) y con la letra de reemplazo el atajo medía 8 px más. */}
+            <kbd className="ml-auto w-6 rounded-md border border-border bg-card text-center font-mono text-[11px] text-muted-foreground max-xl:hidden">⌘K</kbd>
           </button>
 
           <nav className="-mx-1.5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1.5 text-sm max-xl:items-center" aria-label="Menú principal">

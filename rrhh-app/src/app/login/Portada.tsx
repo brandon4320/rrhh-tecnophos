@@ -13,14 +13,16 @@ interface Diapositiva {
   foto: string
   posicion: string
   logo: string
+  /** Ancho y alto reales del archivo: la proporción se sabe antes de bajarlo. */
+  medidas: [number, number]
   alto: string
   altoChico: string
 }
 
 const DIAPOSITIVAS: Diapositiva[] = [
-  { empresa: 'Tecnophos', foto: 'tecnophos', posicion: '50% 45%', logo: '/login/logo-tecnophos-blanco.svg', alto: 'h-10', altoChico: 'h-6' },
-  { empresa: 'ADC', foto: 'adc', posicion: '62% 50%', logo: '/login/logo-adc-blanco.png', alto: 'h-12', altoChico: 'h-8' },
-  { empresa: 'Serviwhite', foto: 'serviwhite', posicion: '70% 50%', logo: '/login/logo-serviwhite-blanco.png', alto: 'h-7', altoChico: 'h-5' },
+  { empresa: 'Tecnophos', foto: 'tecnophos', posicion: '50% 45%', logo: '/login/logo-tecnophos-blanco.svg', medidas: [800, 213], alto: 'h-10', altoChico: 'h-6' },
+  { empresa: 'ADC', foto: 'adc', posicion: '62% 50%', logo: '/login/logo-adc-blanco.png', medidas: [134, 100], alto: 'h-12', altoChico: 'h-8' },
+  { empresa: 'Serviwhite', foto: 'serviwhite', posicion: '70% 50%', logo: '/login/logo-serviwhite-blanco.png', medidas: [1205, 160], alto: 'h-7', altoChico: 'h-5' },
 ]
 
 const DURACION = 6500
@@ -69,7 +71,7 @@ function Logos({ actual, setActual, chico }: { actual: number; setActual?: (i: n
         const contenido = (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- logo chico, sin optimizar */}
-            <img src={d.logo} alt={d.empresa} className={cn('w-auto transition-opacity duration-500', chico ? d.altoChico : d.alto, activo ? 'opacity-100' : 'opacity-45')} />
+            <img src={d.logo} alt={d.empresa} width={d.medidas[0]} height={d.medidas[1]} className={cn('w-auto transition-opacity duration-500', chico ? d.altoChico : d.alto, activo ? 'opacity-100' : 'opacity-45')} />
             {!chico && (
               <span className="mt-3 block h-[2px] w-full overflow-hidden rounded-full bg-white/20" aria-hidden>
                 <span className={cn('block h-full origin-left rounded-full bg-white', !activo && 'scale-x-0')} style={activo ? { animation: `login-barra ${DURACION}ms linear` } : undefined} />

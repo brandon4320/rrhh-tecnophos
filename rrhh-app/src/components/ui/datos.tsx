@@ -32,7 +32,14 @@ export function Contar({ valor, className }: { valor: number; className?: string
     raf = requestAnimationFrame(paso)
     return () => { cancelAnimationFrame(raf); nodo.textContent = fmt(valor) }
   }, [valor])
-  return <span ref={el} className={cn('tabular-nums', className)}>{valor.toLocaleString('es-AR')}</span>
+  // El número final, invisible en la misma celda: la caja mide lo que va a medir al terminar,
+  // así lo que sigue ("de 448") no se corre mientras cuenta de 0 a 410.
+  return (
+    <span className={cn('inline-grid tabular-nums', className)}>
+      <span ref={el} className="[grid-area:1/1]">{valor.toLocaleString('es-AR')}</span>
+      <span className="invisible [grid-area:1/1]" aria-hidden>{valor.toLocaleString('es-AR')}</span>
+    </span>
+  )
 }
 
 /** Barra repartida en partes (crece desde la izquierda al cargar). */

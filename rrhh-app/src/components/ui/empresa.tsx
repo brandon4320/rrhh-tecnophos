@@ -106,3 +106,27 @@ export function Cuadro({ color, tamano = 36, entidad = false, children, classNam
     </span>
   )
 }
+
+// Logo completo de cada empresa para el encabezado del Resumen (las sedes de Tecnophos comparten
+// marca y se distinguen por el nombre de la sede al lado). Sin logo, queda el nombre como título.
+// `ancho`/`alto` son las medidas reales del archivo: con ellas el navegador sabe la proporción
+// antes de bajarlo, y el nombre de la sede no salta a la derecha cuando llega el logo.
+const LOGO_HERO: Record<string, { src: string; clase: string; ancho: number; alto: number }> = {
+  adc: { src: '/logo-adc.png', clase: 'h-16', ancho: 134, alto: 100 },
+  serviwhite: { src: '/logo-serviwhite.png', clase: 'h-8', ancho: 1205, alto: 160 },
+}
+const LOGO_TECNOPHOS = { src: '/logo-tecnophos.svg', clase: 'h-12', ancho: 800, alto: 213 }
+function logoHero(slug: string) {
+  return slug.startsWith('tecnophos') ? LOGO_TECNOPHOS : LOGO_HERO[slug] ?? null
+}
+export function tieneLogo(slug: string): boolean {
+  return logoHero(slug) != null
+}
+
+/** El logo completo de la empresa (encabezado del Resumen). */
+export function LogoEmpresa({ slug }: { slug: string }) {
+  const logo = logoHero(slug)
+  if (!logo) return null
+  // eslint-disable-next-line @next/next/no-img-element -- logo chico, sin optimizar
+  return <img src={logo.src} alt="" width={logo.ancho} height={logo.alto} className={`${logo.clase} w-auto max-w-[260px] object-contain`} />
+}

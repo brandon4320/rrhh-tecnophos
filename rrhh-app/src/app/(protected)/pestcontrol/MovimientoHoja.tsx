@@ -13,6 +13,7 @@ import { pdb } from '@/modules/pestcontrol/db'
 import { fmtCantidad, parseCantidad, redondear, validarAdjunto, type PestInsumo, type PestRenglon } from '@/modules/pestcontrol/reglas'
 import { inputCls, labelCls } from '../stock/estilos'
 import { ElegirArchivos } from './AdjuntosHoja'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 type Cant = { entrada: string; salida: string }
 
@@ -245,7 +246,7 @@ export default function MovimientoHoja({ empresaId, insumos, movimiento, onCerra
       <div className="flex justify-end gap-2 border-t border-divisor px-4 py-3 md:px-5">
         <Button variant="outline" onClick={onCerrar} disabled={guardando}>Cancelar</Button>
         <Button onClick={guardar} disabled={guardando}>
-          {guardando ? 'Guardando…' : movimiento ? 'Guardar cambios' : 'Cargar movimiento'}
+          <Etiquetas actual={guardando ? 'Guardando…' : movimiento ? 'Guardar cambios' : 'Cargar movimiento'} todas={['Guardando…', movimiento ? 'Guardar cambios' : 'Cargar movimiento']} />
         </Button>
       </div>
     </Hoja>
