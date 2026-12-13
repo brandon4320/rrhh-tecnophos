@@ -477,8 +477,15 @@ Pedido de Brandon (22/10/2026): Gestión se ve igual que el **Sistema de Gestió
   Empleados, Vencimientos, Flota y Firmas filtran por la lista (sin select de empresa: manda el
   menú). Lo que es de UNA empresa (Habilitaciones = `/empresa/<slug>?vista=documentacion`, Mensual,
   Armar carpeta, Palas, Stock, Pestcontrol) con varias abre su pantalla con `?empresa=a,b` y ahí
-  pide elegir una entre esas (`ElegirEmpresa` + `empresaElegida` de `lib/empresas-vistas.ts`;
-  Habilitaciones pasa por `/habilitaciones`, que solo elige y redirige): **nunca se entra sola en
+  cuenta, entre esas, **las que tienen algo cargado en ESA pantalla** (`contarPorEmpresa` con
+  consultas `head` del cliente de la sesión + `elegirConDatos`, ambos en `lib/empresas-vistas.ts`
+  y con tests; pedido de Brandon, 12/12/2026: "si Serviwhite no tiene palas, no la sugieras"):
+  **una → entra directo** (sin cambiar lo tildado arriba), **varias → `ElegirEmpresa`** con la
+  cantidad en cada tarjeta, **ninguna → vacío** y, si la pantalla carga y la persona puede, "Cargar
+  la primera en" con todas. Qué cuenta: Palas = palas activas; Stock = ítems no archivados; Mensual
+  = filas de `documentos_mensuales` (cualquier año); Armar carpeta = empleados activos; Pestcontrol
+  = insumos activos; Habilitaciones = `certificados` de la empresa (habilitaciones y programas).
+  Habilitaciones pasa por `/habilitaciones`, que solo elige y redirige: **nunca se entra sola en
   una empresa que no se eligió**. Pestcontrol aparece con `vePestcontrol` y alguna empresa a la
   vista que lo lleve, y su "elegí" lista solo esas. La hoja "Más" del celular muestra todo lo
   que no está en la barra de abajo (Firmas incluida). Cambiar de empresa te deja en la MISMA
