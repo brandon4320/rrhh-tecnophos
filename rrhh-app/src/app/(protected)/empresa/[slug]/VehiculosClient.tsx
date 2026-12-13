@@ -16,6 +16,7 @@ import {
   validarAlertaDias,
 } from '@/lib/formularios'
 import clsx from 'clsx'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 type ArchivoCert = { id: string; nombre: string; path: string }
 
@@ -403,7 +404,7 @@ export default function VehiculosClient({
               disabled={savingVeh}
               className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] transition-[background-color,transform] active:scale-[0.97]"
             >
-              {savingVeh ? 'Guardando...' : avisoPatente ? 'Cargarla igual' : 'Agregar vehículo'}
+              <Etiquetas actual={savingVeh ? 'Guardando...' : avisoPatente ? 'Cargarla igual' : 'Agregar vehículo'} todas={['Guardando...', avisoPatente ? 'Cargarla igual' : 'Agregar vehículo']} />
             </button>
             <button
               type="button"
@@ -566,7 +567,7 @@ export default function VehiculosClient({
                                 )}
                                 {canEdit && (
                                   <label className="inline-flex cursor-pointer items-center rounded-md border border-input px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
-                                    {uploadingCert === cert.id ? 'Subiendo…' : '+ Adjuntar'}
+                                    <Etiquetas actual={uploadingCert === cert.id ? 'Subiendo…' : '+ Adjuntar'} todas={['Subiendo…', '+ Adjuntar']} />
                                     <input type="file" multiple accept="application/pdf,image/*" className="hidden" disabled={uploadingCert === cert.id}
                                       onChange={(e) => {
                                         const files = Array.from(e.target.files ?? [])
@@ -681,7 +682,7 @@ export default function VehiculosClient({
             disabled={saving || !form.tipo_id}
             className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] active:scale-[0.97]"
           >
-            {saving ? 'Guardando...' : textoBoton}
+            <Etiquetas actual={saving ? 'Guardando...' : textoBoton} todas={['Guardando...', textoBoton]} />
           </button>
           <button type="button" onClick={cancelarForm} className="text-xs text-muted-foreground px-3 py-2">
             Cancelar

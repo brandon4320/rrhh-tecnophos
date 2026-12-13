@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react'
 import { Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { crearClaveIa, revocarClaveIa } from './acciones'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 export const URL_MCP = 'https://gestion.tecnophos.com.ar/api/mcp'
 
@@ -35,7 +36,7 @@ function Copiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
       className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border-strong bg-card px-3 text-sm font-medium transition-[background-color,transform] hover:bg-muted active:scale-[0.97]"
     >
       {copiado ? <Check className="size-4 text-success" strokeWidth={2} /> : <Copy className="size-4" strokeWidth={1.75} />}
-      {copiado ? 'Copiado' : 'Copiar'}
+      <Etiquetas actual={copiado ? 'Copiado' : 'Copiar'} todas={['Copiado', 'Copiar']} />
     </button>
   )
 }

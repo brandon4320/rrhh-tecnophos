@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 export default function AjustesPage() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
@@ -67,7 +68,7 @@ export default function AjustesPage() {
               disabled={uploading}
               className="px-4 py-2 bg-primary text-primary-foreground text-sm font-semibold rounded-[10px] hover:bg-primary-hover disabled:opacity-50 active:scale-[0.97]"
             >
-              {uploading ? 'Subiendo...' : 'Cambiar logo'}
+              <Etiquetas actual={uploading ? 'Subiendo...' : 'Cambiar logo'} todas={['Subiendo...', 'Cambiar logo']} />
             </button>
             {msg && <p className="text-sm mt-2 text-success-text">{msg}</p>}
           </div>

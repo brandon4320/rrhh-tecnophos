@@ -4,6 +4,7 @@ import { useActionState } from 'react'
 import Link from 'next/link'
 import { crearEmpleado } from './actions'
 import { estadoInicial } from './estado'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 // Campo de la skill: 40 px (52 en celular), borde fuerte, foco con halo del acento.
 const inputCls =
@@ -138,7 +139,7 @@ export default function NuevoEmpleadoForm({ empresas, empresaInicial, sectores, 
           disabled={enviando}
           className="inline-flex h-[46px] flex-1 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground shadow-principal transition-[background-color,transform] hover:bg-primary-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:h-[38px] md:flex-none dark:bg-foreground dark:text-card"
         >
-          {enviando ? 'Guardando…' : 'Guardar y cargar certificados'}
+          <Etiquetas actual={enviando ? 'Guardando…' : 'Guardar y cargar certificados'} todas={['Guardando…', 'Guardar y cargar certificados']} />
         </button>
       </div>
     </div>

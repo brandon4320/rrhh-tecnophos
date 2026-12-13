@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Hoja, HojaCabecera } from '@/components/ui/hoja'
 import { pdb } from '@/modules/pestcontrol/db'
 import { fmtFecha, validarAdjunto, type PestRenglon } from '@/modules/pestcontrol/reglas'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 const ACEPTA = 'image/*,application/pdf,.heic,.heif'
 
@@ -166,7 +167,7 @@ function Contenido({ movimiento, onCerrar, onCambio }: { movimiento: PestRenglon
           </ul>
         )}
         <ElegirArchivos onElegir={agregar} disabled={ocupado}>
-          {ocupado ? 'Subiendo…' : 'Adjuntar remito o foto'}
+          <Etiquetas actual={ocupado ? 'Subiendo…' : 'Adjuntar remito o foto'} todas={['Subiendo…', 'Adjuntar remito o foto']} />
         </ElegirArchivos>
       </div>
     </>

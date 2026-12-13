@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation'
+import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, RRHH_ROLES } from '@/lib/auth/roles'
 import AppShell, { type EmpresaNav } from '@/components/layout/AppShell'
+import { COOKIE_EMPRESA } from '@/lib/empresas-vistas'
 import { puedeVerArcor } from '@/modules/arcor/acceso'
 import { traerTodo } from '@/lib/paginar'
 import { duenoDeBaja, fechaMasDias } from '@/lib/vencimientos'
@@ -17,7 +19,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   // en vez de traer todas las filas para contarlas acá.
   // Los vencidos (fecha < hoy en AR) cuentan en el menú y en la campana de avisos, con la misma
   // regla del Inicio: los de empleados dados de baja no cuentan. La RLS limita a lo que cada uno ve.
-  const [sesion, { data: empresas }, vencidos] = await Promise.all([
+  const [sesion, { data: empresas }, vencidos, galletas] = await Promise.all([
     getSesion(),
     supabase.from('empresas').select('id, nombre, slug, empleados(count)').eq('empleados.activo', true).order('nombre'),
     traerTodo((d, h) =>
@@ -28,6 +30,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
         .order('id')
         .range(d, h)
     ),
+    cookies(),
   ])
 
   if (!sesion) redirect('/login')
@@ -62,9 +65,16 @@ export default async function ProtectedLayout({ children }: { children: React.Re
     <AppShell
       empresas={nav}
       arcor={puedeVerArcor(sesion)}
+      guardadaServidor={leerCookie(galletas.get(COOKIE_EMPRESA)?.value)}
       sesion={{ nombre: sesion.nombre, email: sesion.email, rol: sesion.rol, superAdmin: sesion.rol === 'admin' && !sesion.empresaAcceso, veRecibos: sesion.veRecibos, vePestcontrol: sesion.vePestcontrol }}
     >
       {children}
     </AppShell>
   )
+}
+
+/** La cookie del selector (la escribe AppShell con encodeURIComponent). */
+function leerCookie(v: string | undefined): string | null {
+  if (!v) return null
+  try { return decodeURIComponent(v) } catch { return null }
 }

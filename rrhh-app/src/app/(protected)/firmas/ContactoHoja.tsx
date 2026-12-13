@@ -8,6 +8,7 @@ import { Monograma } from '@/components/ui/monograma'
 import { mensajeError } from '@/lib/errores'
 import type { Candidato } from '@/modules/recibos/onboarding-servidor'
 import { inputCls, labelCls } from '../stock/estilos'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 /**
  * Editar el mail y el CUIL de una persona, sin salir de la pantalla.
@@ -128,7 +129,7 @@ export default function ContactoHoja({
       <div className="flex justify-end gap-2 border-t border-divisor px-4 py-3 md:px-5">
         <Button variant="outline" onClick={onCerrar} disabled={guardando}>Cancelar</Button>
         <Button onClick={() => guardar(aviso !== null)} disabled={guardando}>
-          {guardando ? 'Guardando…' : aviso ? 'Guardar igual' : 'Guardar'}
+          <Etiquetas actual={guardando ? 'Guardando…' : aviso ? 'Guardar igual' : 'Guardar'} todas={['Guardando…', aviso ? 'Guardar igual' : 'Guardar']} />
         </Button>
       </div>
     </Hoja>

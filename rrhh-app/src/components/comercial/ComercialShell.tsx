@@ -59,10 +59,10 @@ export function ComercialShell({ children, rol }: { children: React.ReactNode; r
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-tecnophos.svg" alt="Tecnophos" className="h-6 w-auto" />
+            <img src="/logo-tecnophos.svg" alt="Tecnophos" width={800} height={213} className="h-6 w-auto" />
             <span className="h-6 w-px bg-white/15" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-adc-blanco.png" alt="ADC S.R.L." className="h-7 w-auto" />
+            <img src="/logo-adc-blanco.png" alt="ADC S.R.L." width={134} height={100} className="h-7 w-auto" />
           </div>
           <p className="mt-1 truncate text-xs text-slate-400">Gestión Comercial</p>
         </div>

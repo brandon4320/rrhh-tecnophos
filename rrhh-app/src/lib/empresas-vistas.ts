@@ -23,3 +23,6 @@ export function filtroEmpresas(param: string | null | undefined, todas: readonly
   const slugs = slugsDe(param, todas)
   return slugs.length === 0 || slugs.length === todas.length ? null : slugs
 }
+
+/** Cookie con lo último elegido en el selector del menú (copia de localStorage.empresa_activa que lee el server). */
+export const COOKIE_EMPRESA = 'empresa_activa'

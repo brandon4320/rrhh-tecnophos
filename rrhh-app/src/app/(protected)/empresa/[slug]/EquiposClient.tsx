@@ -19,6 +19,7 @@ import clsx from 'clsx'
 type ArchivoCert = { id: string; nombre: string; path: string }
 
 import { detallePala, esPala, fmtHorometro, validarAnio, validarHorometro } from '@/modules/palas/reglas'
+import { Etiquetas } from '@/components/ui/etiquetas'
 
 interface CertEquipo {
   id: string
@@ -637,7 +638,7 @@ export default function EquiposClient({
                           )}
                           {canEdit && (
                             <label className="inline-flex cursor-pointer items-center rounded-md border border-input px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
-                              {uploadingCert === cert.id ? 'Subiendo…' : '+ Adjuntar'}
+                              <Etiquetas actual={uploadingCert === cert.id ? 'Subiendo…' : '+ Adjuntar'} todas={['Subiendo…', '+ Adjuntar']} />
                               <input type="file" multiple accept="application/pdf,image/*" className="hidden" disabled={uploadingCert === cert.id}
                                 onChange={(e) => {
                                   // Copiar la lista ANTES de vaciar el input (FileList es una vista
@@ -801,9 +802,10 @@ export default function EquiposClient({
                       disabled={savingItem || !itemForm.nombre.trim()}
                       className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] active:scale-[0.97]"
                     >
-                      {savingItem
-                        ? (editandoItem ? 'Guardando...' : 'Creando...')
-                        : (editandoItem ? 'Guardar cambios' : `Crear ${unidadDe(nombre).una}`)}
+                      <Etiquetas
+                        actual={savingItem ? (editandoItem ? 'Guardando...' : 'Creando...') : (editandoItem ? 'Guardar cambios' : `Crear ${unidadDe(nombre).una}`)}
+                        todas={[editandoItem ? 'Guardando...' : 'Creando...', editandoItem ? 'Guardar cambios' : `Crear ${unidadDe(nombre).una}`]}
+                      />
                     </button>
                     <button type="button" onClick={cerrarAltaItem} className="text-xs text-muted-foreground px-3 py-2">
                       Cancelar
@@ -975,7 +977,7 @@ export default function EquiposClient({
             disabled={saving || !form.tipo_id}
             className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] active:scale-[0.97]"
           >
-            {saving ? 'Guardando...' : textoBoton}
+            <Etiquetas actual={saving ? 'Guardando...' : textoBoton} todas={['Guardando...', textoBoton]} />
           </button>
           <button type="button" onClick={cancelarForm} className="text-xs text-muted-foreground px-3 py-2">
             Cancelar
