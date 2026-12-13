@@ -297,6 +297,18 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   sigue), nunca guarda el token del QR. **Solo la lee el super admin** (RLS); nadie escribe a mano.
   Pantalla: `/admin/historial` (texto en `src/modules/auditoria/reglas.ts`). **Tabla nueva de
   Gestión de Recursos = sumarla al array de la migración 28** (y a `GRUPOS` en las reglas).
+- **Pase de la intranet** (migración 44, 13/12/2026, **sin aplicar en prod hasta que Brandon lo active**;
+  especificación en `Desktop/CLAUDE/intranet/PASE.md`): Gestión es la intranet y le firma a cada persona un
+  pase de un solo uso para abrir otro sistema (CRM, ERP de Serviwhite, UNIPAR, checklist) sin volver a
+  poner la contraseña. `GET /api/pase?sistema=crm` (con sesión) busca la fila activa en `intranet_cuentas`
+  (quién tiene pase a qué y con qué mail EN ESE sistema; lee cada uno las suyas, escribe solo el super
+  admin), la anota en `intranet_pases` (con la sesión, así el historial sabe quién: "entró con pase a") y
+  hace 303 a `{URL_PASE[sistema]}/auth/pase?t=<JWT>`. JWT ES256, 60 s, `jti` aleatorio, `aud` = sistema,
+  `iss` = `INTRANET_URL` (o `INTRANET_PASE_EMISOR`), `vuelta` = la intranet. Firma con
+  `INTRANET_PASE_CLAVE_PRIVADA` (PKCS8 PEM, solo en Vercel; sin ella, el pase dice "todavía no está activo"
+  y no pasa nada más); la pública sale sola en `/.well-known/jwks.json` (en `PUBLIC_PATHS`, `kid` = huella
+  RFC 7638). Código puro con tests en `src/lib/pase/firmar.ts`; URLs en `src/config/sistemas.ts`. El pase
+  **nunca crea cuentas**: el sistema de destino busca un usuario que ya exista y esté activo.
 - **Palas cargadoras** (migración 26, 15/10/2026): **NO hay tabla nueva**. Una pala es un
   `equipos` con `categoria = 'Palas cargadoras'` (`modules/palas/reglas.ts::CATEGORIA_PALAS`,
   con tests). El motivo es el constraint `check_owner` de `certificados`, que admite UN dueño
