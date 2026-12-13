@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { CATEGORIA_PALAS } from '@/modules/palas/reglas'
-import { empresaElegida } from '@/lib/empresas-vistas'
+import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import EquiposClient from '../empresa/[slug]/EquiposClient'
 
@@ -20,7 +20,7 @@ const CERT_DOC =
  * Hoy las palas son de ADC, pero la pantalla NO lo da por sentado: funciona
  * para cualquier empresa que tenga alguna cargada, y si el usuario ve una sola
  * empresa cae directo en la suya (igual que /flota y /stock). Con varias a la vista
- * se elige una entre esas (`ElegirEmpresa`), igual que Stock y Mensual.
+ * cuentan solo las que tienen palas: una → directo; varias → se elige (`ElegirEmpresa`).
  */
 export default async function PalasPage({ searchParams }: { searchParams: Promise<{ empresa?: string; pala?: string }> }) {
   const { empresa, pala } = await searchParams
@@ -30,12 +30,28 @@ export default async function PalasPage({ searchParams }: { searchParams: Promis
     supabase.from('empresas').select('id, nombre, slug').order('nombre'),
     getSesion(),
   ])
-  const { elegida: empresaSel, opciones } = empresaElegida(empresa, empresas ?? [])
-  if (!empresaSel) {
-    return <ElegirEmpresa titulo="Palas cargadoras" empresas={opciones} href={(slug) => `/palas?empresa=${slug}`} />
-  }
-
   const canEdit = tieneRol(sesion?.rol ?? null, LEGAJO_ESCRITURA)
+  const { elegida, opciones } = empresaElegida(empresa, empresas ?? [])
+  let sel = elegida
+  if (!sel) {
+    const cantidades = await contarPorEmpresa(opciones, (id) =>
+      supabase.from('equipos').select('id', { count: 'exact', head: true }).eq('empresa_id', id).eq('categoria', CATEGORIA_PALAS).eq('activo', true)
+    )
+    const eleccion = elegirConDatos(opciones, cantidades)
+    if (eleccion.tipo !== 'directa') {
+      return (
+        <ElegirEmpresa
+          titulo="Palas cargadoras"
+          eleccion={eleccion}
+          href={(slug) => `/palas?empresa=${slug}`}
+          unidad={['pala', 'palas']}
+          vacio={{ titulo: 'Sin palas en las empresas que mirás', empezar: canEdit ? 'Cargar la primera en' : undefined }}
+        />
+      )
+    }
+    sel = eleccion.empresa
+  }
+  const empresaSel = sel
 
   const [{ data: palas, error }, { data: tiposEquipo }] = await Promise.all([
     supabase

@@ -3,7 +3,7 @@ import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo } from '@/modules/documentos/reglas'
 import { traerTodo } from '@/lib/paginar'
-import { empresaElegida } from '@/lib/empresas-vistas'
+import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import DocumentosClient from './DocumentosClient'
 
@@ -25,12 +25,30 @@ export default async function DocumentosPage({
     supabase.from('empresas').select('id, nombre, slug').order('nombre'),
     getSesion(),
   ])
-  // Con varias empresas a la vista (`?empresa=a,b` o ninguna), se elige una entre esas.
-  const { elegida: empresaSel, opciones } = empresaElegida(empresa, empresas ?? [])
-
-  if (!empresaSel) {
-    return <ElegirEmpresa titulo="Documentación mensual" empresas={opciones} href={(slug) => `/documentos?empresa=${slug}`} />
+  const canEdit = tieneRol(sesion?.rol ?? null, LEGAJO_ESCRITURA)
+  // Con varias empresas a la vista (`?empresa=a,b` o ninguna) cuentan las que tienen documentación
+  // mensual cargada (de cualquier año): una → directo; varias → se elige entre esas; ninguna → se dice.
+  const { elegida, opciones } = empresaElegida(empresa, empresas ?? [])
+  let sel = elegida
+  if (!sel) {
+    const cantidades = await contarPorEmpresa(opciones, (id) =>
+      supabase.from('documentos_mensuales').select('id', { count: 'exact', head: true }).eq('empresa_id', id)
+    )
+    const eleccion = elegirConDatos(opciones, cantidades)
+    if (eleccion.tipo !== 'directa') {
+      return (
+        <ElegirEmpresa
+          titulo="Documentación mensual"
+          eleccion={eleccion}
+          href={(slug) => `/documentos?empresa=${slug}`}
+          unidad={['documento', 'documentos']}
+          vacio={{ titulo: 'Sin documentación mensual en las empresas que mirás', empezar: canEdit ? 'Cargar la primera en' : undefined }}
+        />
+      )
+    }
+    sel = eleccion.empresa
   }
+  const empresaSel = sel
 
   // Año en hora Argentina (Vercel corre en UTC: el 31/12 a la noche ya sería el año siguiente).
   const anioActual = anioMesAR().anio
@@ -98,11 +116,12 @@ export default async function DocumentosPage({
     <DocumentosClient
       key={`${empresaSel.id}-${anio}`}
       empresa={empresaSel}
+      paramEmpresa={empresa ?? ''}
       anio={anio}
       documentos={docsRes.data ?? []}
       recibosPorPeriodo={Object.fromEntries(empleadosConReciboPorPeriodo(recRes.data ?? []))}
       empleadosActivos={empRes.count ?? 0}
-      canEdit={tieneRol(sesion?.rol ?? null, LEGAJO_ESCRITURA)}
+      canEdit={canEdit}
       veRecibos={sesion?.veRecibos === true}
     />
   )

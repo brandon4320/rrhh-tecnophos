@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { mensajeError } from '@/lib/errores'
-import { empresaElegida } from '@/lib/empresas-vistas'
+import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import StockClient from './StockClient'
 import type { StockMovimiento } from '@/types'
@@ -26,12 +26,30 @@ export default async function StockPage({
     supabase.from('empresas').select('id, nombre, slug').order('nombre'),
     getSesion(),
   ])
-  // Con varias empresas a la vista (`?empresa=a,b` o ninguna), se elige una entre esas.
-  const { elegida: empresaSel, opciones } = empresaElegida(empresa, empresas ?? [])
-
-  if (!empresaSel) {
-    return <ElegirEmpresa titulo="Stock" empresas={opciones} href={(slug) => `/stock?empresa=${slug}`} />
+  const canEdit = tieneRol(sesion?.rol ?? null, LEGAJO_ESCRITURA)
+  // Con varias empresas a la vista (`?empresa=a,b` o ninguna) cuentan las que tienen ítems:
+  // una → directo; varias → se elige entre esas; ninguna → se dice.
+  const { elegida, opciones } = empresaElegida(empresa, empresas ?? [])
+  let sel = elegida
+  if (!sel) {
+    const cantidades = await contarPorEmpresa(opciones, (id) =>
+      supabase.from('stock_items').select('id', { count: 'exact', head: true }).eq('empresa_id', id).not('activo', 'is', false)
+    )
+    const eleccion = elegirConDatos(opciones, cantidades)
+    if (eleccion.tipo !== 'directa') {
+      return (
+        <ElegirEmpresa
+          titulo="Stock"
+          eleccion={eleccion}
+          href={(slug) => `/stock?empresa=${slug}`}
+          unidad={['ítem', 'ítems']}
+          vacio={{ titulo: 'Sin stock en las empresas que mirás', empezar: canEdit ? 'Cargar el primer ítem en' : undefined }}
+        />
+      )
+    }
+    sel = eleccion.empresa
   }
+  const empresaSel = sel
 
   // El libro de movimientos se trae entero (el stock es su suma). PostgREST corta
   // en 1000 filas por request: se pagina para que un ítem viejo no "pierda" su
@@ -44,7 +62,7 @@ export default async function StockPage({
       const { data, error } = await supabase
         .from('stock_movimientos')
         .select('*')
-        .eq('empresa_id', empresaSel!.id)
+        .eq('empresa_id', empresaSel.id)
         .order('fecha', { ascending: false })
         .order('created_at', { ascending: false })
         .range(desde, desde + PAGINA - 1)
@@ -93,7 +111,7 @@ export default async function StockPage({
       empresa={empresaSel}
       items={itemsRes.data ?? []}
       movimientos={movsRes.data ?? []}
-      canEdit={tieneRol(sesion?.rol ?? null, LEGAJO_ESCRITURA)}
+      canEdit={canEdit}
       pestanaInicial={tab === 'movimientos' ? 'movimientos' : 'inventario'}
       empleados={empRes.data ?? []}
       autores={autores}

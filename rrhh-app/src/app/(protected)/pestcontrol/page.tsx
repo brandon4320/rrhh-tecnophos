@@ -4,7 +4,7 @@ import { requireSesion } from '@/lib/auth/session'
 import { mensajeError } from '@/lib/errores'
 import { traerTodo } from '@/lib/paginar'
 import { pdb } from '@/modules/pestcontrol/db'
-import { empresaElegida } from '@/lib/empresas-vistas'
+import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import { armarLibro, llevaPestcontrol, type PestInsumo, type PestLinea, type PestMovimiento } from '@/modules/pestcontrol/reglas'
 import PestcontrolClient from './PestcontrolClient'
@@ -20,7 +20,7 @@ type FilaMovimiento = Omit<PestMovimiento, 'lineas' | 'adjuntos'> & {
  * Recursos → Pestcontrol (?empresa=slug): stock de insumos de fumigación de barcos.
  * Solo quien tiene `ve_pestcontrol` y solo en las empresas que lo llevan
  * (EMPRESAS_PESTCONTROL); la RLS de la migración 37 exige lo mismo. Con varias empresas a la
- * vista se elige una entre las que lo llevan (`ElegirEmpresa`), igual que Stock y Mensual.
+ * vista cuentan las que lo llevan y tienen insumos: una → directo; varias → se elige (`ElegirEmpresa`).
  */
 export default async function PestcontrolPage({ searchParams }: { searchParams: Promise<{ empresa?: string }> }) {
   const { empresa } = await searchParams
@@ -31,16 +31,33 @@ export default async function PestcontrolPage({ searchParams }: { searchParams: 
   // Se elige entre las que la RLS deja ver y recién después se mira si lo llevan: así nunca se
   // entra solo en la única que lo lleva cuando se miraban varias (o se pidió otra).
   const { data: empresas } = await supabase.from('empresas').select('id, nombre, slug').order('nombre')
-  const { elegida: emp, opciones } = empresaElegida(empresa, empresas ?? [])
-  if (emp && !llevaPestcontrol(emp)) notFound()
-  if (!emp) {
+  const { elegida, opciones } = empresaElegida(empresa, empresas ?? [])
+  if (elegida && !llevaPestcontrol(elegida)) notFound()
+  const db = pdb(supabase)
+  let sel = elegida
+  if (!sel) {
     const conPestcontrol = opciones.filter(llevaPestcontrol)
     // Ninguna de las que mira lo lleva: no hay a dónde ir (el menú tampoco lo muestra).
     if (!conPestcontrol.length) notFound()
-    return <ElegirEmpresa titulo="Pestcontrol" empresas={conPestcontrol} href={(slug) => `/pestcontrol?empresa=${slug}`} />
+    const cantidades = await contarPorEmpresa(conPestcontrol, (id) =>
+      db.from('pest_insumos').select('id', { count: 'exact', head: true }).eq('empresa_id', id).eq('activo', true)
+    )
+    const eleccion = elegirConDatos(conPestcontrol, cantidades)
+    if (eleccion.tipo !== 'directa') {
+      return (
+        <ElegirEmpresa
+          titulo="Pestcontrol"
+          eleccion={eleccion}
+          href={(slug) => `/pestcontrol?empresa=${slug}`}
+          unidad={['insumo', 'insumos']}
+          vacio={{ titulo: 'Sin insumos de Pestcontrol en las empresas que mirás', empezar: 'Empezar en' }}
+        />
+      )
+    }
+    sel = eleccion.empresa
   }
+  const emp = sel
 
-  const db = pdb(supabase)
   const [insumosRes, movsRes] = await Promise.all([
     db.from('pest_insumos').select('id, codigo, nombre, unidad, por_caja, orden, dentro_de').eq('empresa_id', emp.id).eq('activo', true).order('orden'),
     traerTodo<FilaMovimiento>((desde, hasta) =>

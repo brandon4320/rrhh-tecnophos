@@ -3,7 +3,7 @@ import { leer } from '@/lib/errores'
 import { traerTodo } from '@/lib/paginar'
 import { getEstadoVencimiento } from '@/types'
 import { anioMesAR } from '@/modules/documentos/reglas'
-import { empresaElegida } from '@/lib/empresas-vistas'
+import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import CarpetaClient, { type CertCarpeta, type DuenoCarpeta, type MesCarpeta } from './CarpetaClient'
 
@@ -44,12 +44,29 @@ export default async function CarpetaPage({ searchParams }: { searchParams: Prom
   const { empresa } = await searchParams
   const supabase = await createClient()
   const lista = leer(await supabase.from('empresas').select('id, nombre, slug').order('nombre')) ?? []
-  // Con varias empresas a la vista (`?empresa=a,b` o ninguna), se elige una entre esas.
-  const { elegida: empresaSel, opciones } = empresaElegida(empresa, lista)
-
-  if (!empresaSel) {
-    return <ElegirEmpresa titulo="Armar carpeta para planta" empresas={opciones} href={(slug) => `/carpeta?empresa=${slug}`} />
+  // Con varias empresas a la vista (`?empresa=a,b` o ninguna) cuentan las que tienen personas
+  // activas (lo que se arma para planta): una → directo; varias → se elige entre esas; ninguna → se dice.
+  const { elegida, opciones } = empresaElegida(empresa, lista)
+  let sel = elegida
+  if (!sel) {
+    const cantidades = await contarPorEmpresa(opciones, (id) =>
+      supabase.from('empleados').select('id', { count: 'exact', head: true }).eq('empresa_id', id).eq('activo', true)
+    )
+    const eleccion = elegirConDatos(opciones, cantidades)
+    if (eleccion.tipo !== 'directa') {
+      return (
+        <ElegirEmpresa
+          titulo="Armar carpeta para planta"
+          eleccion={eleccion}
+          href={(slug) => `/carpeta?empresa=${slug}`}
+          unidad={['persona', 'personas']}
+          vacio={{ titulo: 'Sin personas activas en las empresas que mirás' }}
+        />
+      )
+    }
+    sel = eleccion.empresa
   }
+  const empresaSel = sel
 
   const { anio, mes } = anioMesAR()
   const desde = new Date(Date.UTC(anio, mes - 1 - MESES_ATRAS, 1)).toISOString().slice(0, 10)

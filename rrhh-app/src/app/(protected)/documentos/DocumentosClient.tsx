@@ -28,6 +28,9 @@ type DocumentoMensual = Pick<
 
 interface Props {
   empresa: { id: string; nombre: string; slug: string }
+  /** El `?empresa=` con que se abrió (una, varias o '' = todas): el cambio de año lo conserva
+   *  para no achicar lo que se mira en el menú cuando se entró directo con varias. */
+  paramEmpresa: string
   anio: number
   documentos: DocumentoMensual[]
   /** periodo → cantidad de empleados ACTIVOS con recibo mensual cargado en el legajo */
@@ -59,7 +62,7 @@ const btnMini = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs fon
  * altas/bajas propias se reflejan al instante; lo que cargue otro usuario
  * aparece al cambiar de año/empresa o recargar.
  */
-export default function DocumentosClient({ empresa, anio, documentos, recibosPorPeriodo, empleadosActivos, canEdit, veRecibos }: Props) {
+export default function DocumentosClient({ empresa, paramEmpresa, anio, documentos, recibosPorPeriodo, empleadosActivos, canEdit, veRecibos }: Props) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLDivElement>(null)
@@ -275,12 +278,12 @@ export default function DocumentosClient({ empresa, anio, documentos, recibosPor
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center rounded-lg border border-border bg-card">
-            <Link href={`/documentos?empresa=${empresa.slug}&anio=${anio - 1}`} className="p-2 text-muted-foreground hover:text-foreground" aria-label="Año anterior">
+            <Link href={`/documentos?empresa=${paramEmpresa}&anio=${anio - 1}`} className="p-2 text-muted-foreground hover:text-foreground" aria-label="Año anterior">
               <ChevronLeft className="size-4" strokeWidth={2} />
             </Link>
             <span className="px-2 text-sm font-semibold tabular-nums">{anio}</span>
             {anio < anioActual + 1 ? (
-              <Link href={`/documentos?empresa=${empresa.slug}&anio=${anio + 1}`} className="p-2 text-muted-foreground hover:text-foreground" aria-label="Año siguiente">
+              <Link href={`/documentos?empresa=${paramEmpresa}&anio=${anio + 1}`} className="p-2 text-muted-foreground hover:text-foreground" aria-label="Año siguiente">
                 <ChevronRight className="size-4" strokeWidth={2} />
               </Link>
             ) : (
