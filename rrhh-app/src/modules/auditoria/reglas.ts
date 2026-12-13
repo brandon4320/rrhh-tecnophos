@@ -36,6 +36,7 @@ export const GRUPOS: Record<string, { etiqueta: string; tablas: string[] }> = {
   usuarios: { etiqueta: 'Usuarios', tablas: ['perfiles'] },
   accesos: { etiqueta: 'Planilla de accesos', tablas: ['accesos_personas'] },
   otros: { etiqueta: 'Empresas y ajustes', tablas: ['empresas', 'sectores', 'activo_secciones', 'config'] },
+  intranet: { etiqueta: 'Pases a otros sistemas', tablas: ['intranet_cuentas', 'intranet_pases'] },
 }
 
 /** Qué es cada registro, con artículo ("el certificado"). */
@@ -65,6 +66,7 @@ const QUE: Record<string, string> = {
   pest_lineas: 'la cantidad de un movimiento de Pestcontrol',
   pest_adjuntos: 'el comprobante de Pestcontrol',
   stock_movimientos: 'el movimiento de stock',
+  intranet_cuentas: 'el pase a otro sistema',
   accesos_personas: 'a la persona de la planilla de accesos',
 }
 
@@ -74,6 +76,8 @@ export function verboYQue(f: Pick<FilaAuditoria, 'tabla' | 'accion' | 'cambios'>
   // "al empleado" solo pide la "a" con verbos de persona; con cargar/editar/borrar va "el".
   const objeto = que.replace(/^al /, 'el ')
   const cambio = (campo: string) => f.cambios?.[campo]?.[1]
+  // Cada pase emitido por /api/pase (migración 44); la etiqueta dice a qué sistema y con qué cuenta.
+  if (f.tabla === 'intranet_pases') return 'entró con pase a'
   if (f.accion === 'alta') return `cargó ${objeto}`
   if (f.accion === 'baja') return `borró ${objeto}`
   if (f.tabla === 'empleados' && f.cambios && 'activo' in f.cambios) return cambio('activo') === false ? `dio de baja ${que}` : `reactivó ${que}`

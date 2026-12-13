@@ -22,7 +22,9 @@ import { SUPABASE_JWKS } from '@/lib/supabase/jwks'
 // /api/mcp: lo usa una IA con su clave de IA (no con la sesión), ver src/app/api/mcp/route.ts.
 // /firma y /api/firma: el link que recibe cada empleado por mail para ver y
 // firmar sus recibos; la autorizacion es el token, no una sesion.
-const PUBLIC_PATHS = ['/login', '/control-plagas.html', '/api/arcor/ingest', '/v', '/api/v', '/api/cron', '/api/externo', '/api/mcp', '/firma', '/api/firma']
+// /.well-known/jwks.json: la clave PÚBLICA del pase de la intranet (migración 44); la bajan los
+// otros sistemas, máquina a máquina. /api/pase NO va acá: exige la sesión de la persona.
+const PUBLIC_PATHS = ['/login', '/control-plagas.html', '/api/arcor/ingest', '/v', '/api/v', '/api/cron', '/api/externo', '/api/mcp', '/firma', '/api/firma', '/.well-known']
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -70,9 +72,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Corre en todo menos assets estáticos, imágenes y las rutas públicas de
-  // máquinas y choferes (QR de flota, cron, ingest de ARCOR, control de plagas):
+  // máquinas y choferes (QR de flota, cron, ingest de ARCOR, control de plagas, JWKS del pase):
   // no tienen sesión de navegador y validan su propio token. /login queda adentro.
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|v/|api/v/|api/cron/|api/externo/|api/arcor/ingest|control-plagas\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|v/|api/v/|api/cron/|api/externo/|api/arcor/ingest|\\.well-known/|control-plagas\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 }

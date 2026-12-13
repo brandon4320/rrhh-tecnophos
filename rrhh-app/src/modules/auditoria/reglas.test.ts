@@ -16,6 +16,10 @@ describe('verboYQue', () => {
   it('cargar un empleado usa "el"', () => expect(verboYQue({ tabla: 'empleados', accion: 'alta', cambios: null })).toBe('cargó el empleado'))
   it('resolver una novedad', () =>
     expect(verboYQue({ tabla: 'vehiculo_novedades', accion: 'cambio', cambios: { estado: ['abierta', 'resuelta'] } })).toBe('resolvió la novedad'))
+  it('pase de la intranet', () => {
+    expect(verboYQue({ tabla: 'intranet_pases', accion: 'alta', cambios: null })).toBe('entró con pase a')
+    expect(verboYQue({ tabla: 'intranet_cuentas', accion: 'alta', cambios: null })).toBe('cargó el pase a otro sistema')
+  })
 })
 
 describe('valorLegible', () => {

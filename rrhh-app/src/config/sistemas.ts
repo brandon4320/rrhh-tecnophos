@@ -31,3 +31,25 @@ export const MARCAS = [
   { key: 'adc', nombre: 'ADC S.R.L.', logo: '/logo-adc.png', icono: '/icono-adc.png', match: (s: string) => s === 'adc' },
   { key: 'serviwhite', nombre: 'Serviwhite', logo: '/logo-serviwhite-iso.png', icono: '/icono-serviwhite.png', match: (s: string) => s === 'serviwhite' },
 ] as const
+
+// ── Pase de la intranet (migración 44, especificación en Desktop/CLAUDE/intranet/PASE.md) ──
+// Gestión firma un pase de un solo uso y manda a la persona a `{URL}/auth/pase?t=…`; el otro
+// sistema lo verifica y abre su propia sesión. Quién tiene pase a qué lo decide Brandon en la
+// tabla `intranet_cuentas`. El nombre de cada sistema es el `aud` del token: no cambiarlo.
+export const SISTEMAS_PASE = ['crm', 'erp-serviwhite', 'unipar', 'checklist'] as const
+export type SistemaPase = (typeof SISTEMAS_PASE)[number]
+
+/** Origen de cada sistema que recibe el pase (sin barra final). */
+export const URL_PASE: Record<SistemaPase, string> = {
+  crm: 'https://crm.tecnophos.com.ar',
+  'erp-serviwhite': 'https://gestion.serviwhite.com',
+  unipar: 'https://unipar-app.vercel.app',
+  checklist: 'https://checklist.serviwhite.com',
+}
+
+/**
+ * La intranet que firma (`iss` del pase) y adonde vuelve el link "Volver a la intranet".
+ * Es fija y no sale del pedido: entrando por gestion-tecnophos.vercel.app el `iss` sigue siendo este.
+ * INTRANET_PASE_EMISOR la cambia (pruebas locales, o el día que pase a intranet.tecnophos.com.ar).
+ */
+export const INTRANET_URL = 'https://gestion.tecnophos.com.ar'
