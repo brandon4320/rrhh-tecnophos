@@ -258,6 +258,20 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   a todo admin y le tocó a Marcelo Arias). El estado real:
   `select nombre, ve_pestcontrol from perfiles`). `getSesion().vePestcontrol` espeja la RLS en el menú
   (Recursos → Pestcontrol). Las tablas no están en `database.ts`: `modules/pestcontrol/db.ts::pdb()` castea.
+- **Planilla de accesos** (migración 43, 13/12/2026): `/accesos` (Administración → Accesos), donde
+  Brandon y Agus Alvarez anotan a qué sistemas y funciones va a entrar cada persona en la intranet
+  única. **Es una planilla: no cambia el permiso real de nadie en ningún sistema.** Tabla
+  `accesos_personas` (una fila por persona; `marcado` jsonb con la forma de la maqueta
+  `{rol, soloVer, recibos, acc}`; baja = `activo` false; `version` + trigger de sello para que dos
+  personas tocando la misma fila no se pisen: la acción guarda "si sigue en la versión que leí" y si
+  no devuelve `conflicto`). El catálogo de sistemas y funciones vive en código
+  (`modules/accesos/catalogo.ts`; no cambiar ids), las reglas en `modules/accesos/reglas.ts` (con
+  tests). Permiso por persona `perfiles.ve_accesos` (RLS `app_ve_accesos()`; hoy solo Administrador).
+  **Rol `accesos`** = usuario que SOLO entra a esta pantalla: no es RRHH (la RLS no le da nada), el
+  hub lo manda a `/accesos`, y la ruta vive en `src/app/(accesos)/` (fuera de `(protected)`, que lo
+  echaría) con un marco propio (`ShellAccesos`); la gente de Gestión la ve con el AppShell de siempre.
+  Se crea desde `/admin/usuarios` eligiendo el rol "Solo Accesos" (nace con `ve_accesos`). Los datos
+  iniciales (nombres y correos reales) NO están en el repo: se cargan aparte por SQL.
 - **Documentación mensual** (migración 17): `documentos_mensuales` colgada de `empresas`
   (`periodo` = primer día del mes, `carpeta` texto con `''` = archivos sueltos del mes, archivo en
   R2, `origen` manual|automatico, `clave_externa` única por empresa para que un proceso automático

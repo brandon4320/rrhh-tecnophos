@@ -893,6 +893,7 @@ export type Database = {
           id: string
           nombre: string | null
           rol: string | null
+          ve_accesos: boolean
           ve_recibos: boolean
         }
         Insert: {
@@ -901,6 +902,7 @@ export type Database = {
           id: string
           nombre?: string | null
           rol?: string | null
+          ve_accesos?: boolean
           ve_recibos?: boolean
         }
         Update: {
@@ -909,6 +911,7 @@ export type Database = {
           id?: string
           nombre?: string | null
           rol?: string | null
+          ve_accesos?: boolean
           ve_recibos?: boolean
         }
         Relationships: [

@@ -13,6 +13,7 @@ import {
   Pulse,
   ShippingContainer,
   Signature,
+  ShieldCheck,
   SquaresFour,
   Truck,
   UploadSimple,
@@ -41,7 +42,7 @@ export interface EntradaMenu {
   paramVistas: string | null
   empleados: number
   vencidos: number
-  sesion: { rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean }
+  sesion: { rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean }
 }
 
 /**
@@ -133,6 +134,8 @@ function administracion({ pathname, una, sesion }: EntradaMenu): Grupo[] {
         { key: 'usuarios', label: 'Usuarios', href: '/admin/usuarios', icon: Users, active: pathname.startsWith('/admin/usuarios') },
         // Quién cargó o cambió cada cosa (tabla `auditoria`): solo el administrador general.
         ...(sesion.superAdmin ? [{ key: 'historial', label: 'Historial', href: '/admin/historial', icon: ClockCounterClockwise, active: pathname.startsWith('/admin/historial') }] : []),
+        // Planilla de accesos de la intranet (perfiles.ve_accesos, migración 43).
+        ...(sesion.veAccesos ? [{ key: 'accesos', label: 'Accesos', href: '/accesos', icon: ShieldCheck, active: pathname.startsWith('/accesos') }] : []),
       ],
     },
   ]

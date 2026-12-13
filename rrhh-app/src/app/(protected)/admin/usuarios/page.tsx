@@ -102,7 +102,9 @@ export default async function AdminUsuariosPage({
     const nombreLibre = String(formData.get('nombre') ?? '').trim().replace(/\s+/g, ' ')
     const username = normalizeUsername(String(formData.get('username') ?? ''))
     const password = String(formData.get('password') ?? '').trim()
-    const rol = String(formData.get('rol') ?? 'usuario').trim() as 'admin' | 'usuario'
+    // `accesos` (migración 43): usuario que solo entra a la planilla de accesos; no ve nada de RRHH.
+    const rolPedido = String(formData.get('rol') ?? 'usuario').trim()
+    const rol = (['usuario', 'admin', 'accesos'] as const).find((r) => r === rolPedido) ?? 'usuario'
 
     if ((!empleadoId && !nombreLibre) || !username || !password) {
       redirect('/admin/usuarios?error=missing_fields')
@@ -155,6 +157,8 @@ export default async function AdminUsuariosPage({
           nombre: nombrePerfil,
           rol,
           empresa_acceso: null,
+          // El de "Solo Accesos" nace con el permiso de la planilla (si no, no tendría nada para ver).
+          ...(rol === 'accesos' ? { ve_accesos: true } : {}),
         })
 
         if (perfilError) {
@@ -349,6 +353,7 @@ export default async function AdminUsuariosPage({
               <select name="rol" defaultValue="usuario" className="min-h-10 w-full px-3 py-2 rounded-[10px] border border-input text-sm focus:outline-none focus:ring-2 focus:ring-ring/15 focus:border-ring">
                 <option value="usuario">Usuario</option>
                 <option value="admin">Administrador</option>
+                <option value="accesos">Solo Accesos</option>
               </select>
             </div>
 
@@ -374,7 +379,7 @@ export default async function AdminUsuariosPage({
                 <div className="flex min-w-[220px] flex-1 items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-foreground">{managedUser.username}</p>
-                    <p className="truncate text-xs text-muted-foreground">{managedUser.nombre} · Rol: {managedUser.rol}</p>
+                    <p className="truncate text-xs text-muted-foreground">{managedUser.nombre} · Rol: {managedUser.rol === 'accesos' ? 'Solo Accesos' : managedUser.rol}</p>
                   </div>
                   <div className="text-right text-xs text-muted-foreground">
                     <p>Creado: {managedUser.createdAt ? new Date(managedUser.createdAt).toLocaleDateString('es-AR') : '—'}</p>
