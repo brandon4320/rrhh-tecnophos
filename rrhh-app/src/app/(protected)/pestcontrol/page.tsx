@@ -4,6 +4,8 @@ import { requireSesion } from '@/lib/auth/session'
 import { mensajeError } from '@/lib/errores'
 import { traerTodo } from '@/lib/paginar'
 import { pdb } from '@/modules/pestcontrol/db'
+import { empresaElegida } from '@/lib/empresas-vistas'
+import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import { armarLibro, llevaPestcontrol, type PestInsumo, type PestLinea, type PestMovimiento } from '@/modules/pestcontrol/reglas'
 import PestcontrolClient from './PestcontrolClient'
 
@@ -17,17 +19,26 @@ type FilaMovimiento = Omit<PestMovimiento, 'lineas' | 'adjuntos'> & {
 /**
  * Recursos → Pestcontrol (?empresa=slug): stock de insumos de fumigación de barcos.
  * Solo quien tiene `ve_pestcontrol` y solo en las empresas que lo llevan
- * (EMPRESAS_PESTCONTROL); la RLS de la migración 37 exige lo mismo.
+ * (EMPRESAS_PESTCONTROL); la RLS de la migración 37 exige lo mismo. Con varias empresas a la
+ * vista se elige una entre las que lo llevan (`ElegirEmpresa`), igual que Stock y Mensual.
  */
 export default async function PestcontrolPage({ searchParams }: { searchParams: Promise<{ empresa?: string }> }) {
   const { empresa } = await searchParams
   const sesion = await requireSesion()
   if (!sesion.vePestcontrol) redirect('/')
-  if (!empresa) notFound()
 
   const supabase = await createClient()
-  const { data: emp } = await supabase.from('empresas').select('id, nombre, slug').eq('slug', empresa).maybeSingle()
-  if (!emp || !llevaPestcontrol(emp)) notFound()
+  // Se elige entre las que la RLS deja ver y recién después se mira si lo llevan: así nunca se
+  // entra solo en la única que lo lleva cuando se miraban varias (o se pidió otra).
+  const { data: empresas } = await supabase.from('empresas').select('id, nombre, slug').order('nombre')
+  const { elegida: emp, opciones } = empresaElegida(empresa, empresas ?? [])
+  if (emp && !llevaPestcontrol(emp)) notFound()
+  if (!emp) {
+    const conPestcontrol = opciones.filter(llevaPestcontrol)
+    // Ninguna de las que mira lo lleva: no hay a dónde ir (el menú tampoco lo muestra).
+    if (!conPestcontrol.length) notFound()
+    return <ElegirEmpresa titulo="Pestcontrol" empresas={conPestcontrol} href={(slug) => `/pestcontrol?empresa=${slug}`} />
+  }
 
   const db = pdb(supabase)
   const [insumosRes, movsRes] = await Promise.all([
