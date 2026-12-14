@@ -23,8 +23,11 @@
 --     language sql immutable set search_path = public as
 --   $$ select coalesce(lower(translate(trim(p_sector), 'ÁÉÍÓÚáéíóú', 'AEIOUaeiou'))
 --        in ('administracion', 'supervisor', 'sistemas'), false) $$;
+--   -- solo a los supervisores: no volver a reservar a un administrativo al que Brandon o
+--   -- Mariano le hayan sacado la reserva a propósito.
 --   update public.empleados set recibo_reservado = true
---    where not recibo_reservado and public.app_sector_reservado(sector);
+--    where not recibo_reservado
+--      and lower(translate(trim(sector), 'ÁÉÍÓÚáéíóú', 'AEIOUaeiou')) = 'supervisor';
 -- ============================================================
 
 begin;
