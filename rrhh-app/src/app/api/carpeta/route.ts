@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sesionApi } from '@/lib/auth/session'
 import { RRHH_ROLES } from '@/lib/auth/roles'
 import { getSignedDownloadUrl } from '@/lib/r2/operations'
+import { pathsBloqueados } from '@/modules/recibos/reservados'
 
 const MAX_ARCHIVOS = 800
 const UUID = /^[0-9a-f-]{36}$/i
@@ -17,14 +18,14 @@ function enTandas<T>(lista: T[], tam = 150): T[][] {
  * "Armar carpeta para planta": devuelve URLs firmadas (10 min) para bajar desde el
  * navegador los archivos elegidos y armar el ZIP ahí (sin pasar los archivos por
  * Vercel, que corta en 4,5 MB). Igual que /api/archivo, se firma SOLO lo que la RLS
- * deja ver al usuario: certificados de sus empresas y documentación mensual (los
- * recibos de sueldo solo con perfiles.ve_recibos, migración 23). Lo que no vuelve
- * de la consulta, simplemente no se firma.
+ * deja ver al usuario: certificados de sus empresas y documentación mensual. Las
+ * copias de recibos RESERVADOS (migración 45) solo se firman con perfiles.ve_recibos.
+ * Lo que no vuelve de la consulta, o está reservado, simplemente no se firma.
  */
 export async function POST(request: NextRequest) {
   const s = await sesionApi(RRHH_ROLES, 'No tenés permisos para descargar documentación.')
   if ('error' in s) return s.error
-  const { supabase } = s
+  const { supabase, sesion } = s
 
   const body = await request.json().catch(() => null)
   const archivos = Array.isArray(body?.archivos) ? (body.archivos as unknown[]).filter((x): x is string => typeof x === 'string' && UUID.test(x)) : []
@@ -46,8 +47,18 @@ export async function POST(request: NextRequest) {
     for (const d of data ?? []) paths.set(d.id, d.path)
   }
 
+  let bloqueados: Set<string>
+  try {
+    bloqueados = await pathsBloqueados(supabase, sesion.veRecibos, [...paths.values()])
+  } catch (e) {
+    console.error('[api/carpeta] reservados:', e)
+    return NextResponse.json({ error: 'No se pudo verificar el permiso. Probá de nuevo.' }, { status: 503 })
+  }
+  const reservados: string[] = []
+  for (const [id, path] of paths) if (bloqueados.has(path)) { paths.delete(id); reservados.push(id) }
+
   // Firmar es local (no va a R2): se puede hacer todo en paralelo.
   const urls: Record<string, string> = {}
   await Promise.all([...paths].map(async ([id, path]) => { urls[id] = await getSignedDownloadUrl(path, 600) }))
-  return NextResponse.json({ urls })
+  return NextResponse.json({ urls, reservados })
 }

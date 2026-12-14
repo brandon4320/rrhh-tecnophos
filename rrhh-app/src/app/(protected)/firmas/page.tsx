@@ -24,10 +24,9 @@ export const dynamic = 'force-dynamic'
  * Cada pestaña trae solo lo suyo (son Links, no tabs en memoria): las dos
  * listas leen tablas distintas y no tiene sentido pagar las dos consultas.
  *
- * El permiso es `perfiles.ve_recibos` (migración 23) y lo aplica la RLS: sin
- * él, `recibos_sueldo`, `firmas_empleado` y `recibo_mails` no devuelven una
- * sola fila. El guard de acá solo evita que la pantalla aparezca vacía y sin
- * explicación —espeja la policy, no la reemplaza (AGENTS.md §5).
+ * La usa todo RRHH (migración 45): la RLS deja ver `recibos_sueldo`,
+ * `firmas_empleado` y `recibo_mails` de las empresas que cada uno ve. Esta
+ * pantalla no abre ningún PDF; abrir un recibo reservado lo decide /api/archivo.
  */
 export default async function FirmasPage({
   searchParams,
@@ -36,7 +35,7 @@ export default async function FirmasPage({
 }) {
   const { empresa, vista } = await searchParams
   const sesion = await getSesion()
-  if (!sesion || !tieneRol(sesion.rol, RRHH_ROLES) || !sesion.veRecibos) redirect('/')
+  if (!sesion || !tieneRol(sesion.rol, RRHH_ROLES)) redirect('/')
 
   const enFirmas = vista === 'firma'
   const supabase = await createClient()

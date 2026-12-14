@@ -66,10 +66,10 @@ describe('armarMenu: mismo menú con una o varias empresas', () => {
 })
 
 describe('armarMenu: permisos', () => {
-  it('Firmas solo con ve_recibos', () => {
+  it('Firmas para todo RRHH, con o sin ve_recibos (migración 45)', () => {
     const sin = { ...base, sesion: { ...base.sesion, veRecibos: false } }
-    expect(armarMenu(sin)[0].items.map((it) => it.key)).not.toContain('firmas')
-    expect(armarMenu({ ...sin, una: BB, vistas: [BB] })[0].items.map((it) => it.key)).not.toContain('firmas')
+    expect(armarMenu(sin)[0].items.map((it) => it.key)).toContain('firmas')
+    expect(armarMenu({ ...sin, una: BB, vistas: [BB] })[0].items.map((it) => it.key)).toContain('firmas')
   })
 
   it('Pestcontrol: con permiso y alguna empresa a la vista que lo lleve', () => {

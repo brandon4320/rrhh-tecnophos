@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sesionApi } from '@/lib/auth/session'
 import { RRHH_ROLES } from '@/lib/auth/roles'
-import { SIN_PERMISO_RECIBOS } from '@/modules/documentos/reglas'
 import { enviarMail, hayCanalMail, urlApp } from '@/lib/mail'
 import { linkDeFirma, mailAviso } from '@/modules/recibos/mail'
 import { crearToken } from '@/modules/recibos/servidor'
@@ -16,8 +15,7 @@ import { candidatosAviso } from '@/modules/recibos/aviso-servidor'
  *
  * Es la misma mecánica que `/api/recibos/onboarding` y por las mismas
  * razones (ver ese archivo): de a {@link TANDA} para no pasarse del tiempo de
- * la función, permiso `ve_recibos` chequeado a mano antes de usar el cliente
- * admin, y la lista RELEÍDA con el cliente de sesión, así la RLS decide a
+ * la función, todo RRHH (migración 45), y la lista RELEÍDA con el cliente de sesión, así la RLS decide a
  * quién se le puede escribir y lo que mandó la pantalla no se cree.
  *
  * Tope: un aviso por día por persona (`recibo_mails_uno_por_dia_tipo`,
@@ -43,10 +41,7 @@ const MOTIVO: Record<string, string> = {
 export async function POST(request: Request) {
   const s = await sesionApi(RRHH_ROLES, 'No tenés permisos para esto.')
   if ('error' in s) return s.error
-  const { supabase, sesion } = s
-  if (!sesion.veRecibos) {
-    return NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 })
-  }
+  const { supabase } = s
 
   const cuerpo = (await request.json().catch(() => null)) as { ids?: unknown } | null
   const ids = Array.isArray(cuerpo?.ids) ? cuerpo.ids.filter((x): x is string => typeof x === 'string' && UUID.test(x)) : []

@@ -88,8 +88,8 @@ export function armarMenu(e: EntradaMenu): Grupo[] {
           : { key: 'resumen', label: 'Inicio', href: de('/dashboard'), icon: House, active: pathname.startsWith('/dashboard') },
         { key: 'empleados', label: 'Empleados', href: de('/empleados'), icon: IdentificationBadge, active: pathname.startsWith('/empleados'), cuenta: e.empleados },
         { key: 'vencimientos', label: 'Vencimientos', href: de('/vencimientos'), icon: ClockCountdown, active: pathname.startsWith('/vencimientos'), cuenta: e.vencidos, ojo: true },
-        // Firmas de recibos: lo ve solo quien tiene `ve_recibos`, igual que la RLS de la migración 31.
-        ...(sesion.veRecibos ? [{ key: 'firmas', label: 'Firmas', href: de('/firmas'), icon: Signature, active: pathname.startsWith('/firmas') }] : []),
+        // Firmas de recibos: todo RRHH desde la migración 45 (abrir un recibo reservado es aparte).
+        { key: 'firmas', label: 'Firmas', href: de('/firmas'), icon: Signature, active: pathname.startsWith('/firmas') },
       ],
     },
     {

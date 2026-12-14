@@ -16,7 +16,10 @@ export interface Sesion {
   nombre: string | null
   rol: Rol
   empresaAcceso: string | null
-  /** Puede ver los recibos de sueldo (perfiles.ve_recibos; la RLS de la migración 23 lo exige). */
+  /**
+   * Abre los PDF de los recibos RESERVADOS (perfiles.ve_recibos, migración 45: administrativos,
+   * supervisores y sistemas). Los demás recibos y la pantalla Firmas son de todo RRHH.
+   */
   veRecibos: boolean
   /** Puede ver Pestcontrol (perfiles.ve_pestcontrol; la RLS de la migración 37 lo exige). */
   vePestcontrol: boolean

@@ -3,7 +3,7 @@ import { deleteFromR2, uploadToR2 } from '@/lib/r2/operations'
 import { sesionApi } from '@/lib/auth/session'
 import { LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { esPeriodoFuturo, esTipoRecibo, periodoDesdeMes, validarArchivoRecibo } from '@/lib/recibos'
-import { SIN_PERMISO_RECIBOS } from '@/modules/documentos/reglas'
+import { SIN_PERMISO_RESERVADO } from '@/modules/recibos/reservados'
 import { claveFirmado } from '@/modules/recibos/mensual'
 
 /**
@@ -15,15 +15,12 @@ import { claveFirmado } from '@/modules/recibos/mensual'
  */
 
 /**
- * Sesión + rol de escritura, vía getSesion() (AGENTS.md §5), y además permiso de recibos
- * (perfiles.ve_recibos): la RLS de la migración 23 lo exige igual; acá se corta antes con
- * un mensaje claro.
+ * Sesión + rol de escritura, vía getSesion() (AGENTS.md §5). Desde la migración 45 cargar
+ * recibos es de todo RRHH; borrar el de un empleado reservado, solo con ve_recibos (lo
+ * decide la RLS: ver DELETE).
  */
 async function sesionEscritura() {
-  const s = await sesionApi(LEGAJO_ESCRITURA, 'No tenés permisos para cargar comprobantes.')
-  if ('error' in s) return s
-  if (!s.sesion.veRecibos) return { error: NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 }) }
-  return s
+  return sesionApi(LEGAJO_ESCRITURA, 'No tenés permisos para cargar comprobantes.')
 }
 
 function errorInsert(error: { code?: string; message: string }) {
@@ -144,7 +141,13 @@ export async function DELETE(request: NextRequest) {
     console.error('[api/recibos] delete:', error.message)
     return NextResponse.json({ error: `No se pudo eliminar el comprobante: ${error.message}` }, { status: 500 })
   }
-  if (!recibo) return NextResponse.json({ error: 'Comprobante no encontrado' }, { status: 404 })
+  if (!recibo) {
+    // La RLS no deja borrar el recibo de un empleado reservado sin ve_recibos
+    // (migración 45), pero sí verlo: se dice por qué en vez de "no encontrado".
+    const { data: visible } = await supabase.from('recibos_sueldo').select('id').eq('id', id).maybeSingle()
+    if (visible) return NextResponse.json({ error: SIN_PERMISO_RESERVADO }, { status: 403 })
+    return NextResponse.json({ error: 'Comprobante no encontrado' }, { status: 404 })
+  }
 
   // La fila ya no existe: si R2 falla queda un objeto huérfano, pero la operación se completó.
   // Con el original se va también la copia firmada: sin la fila nadie la puede

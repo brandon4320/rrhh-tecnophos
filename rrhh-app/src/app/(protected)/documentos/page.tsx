@@ -1,10 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
-import { DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo } from '@/modules/documentos/reglas'
+import { CARPETA_RECIBOS, DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo, raizCarpeta } from '@/modules/documentos/reglas'
 import { traerTodo } from '@/lib/paginar'
 import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
+import { pathsBloqueados } from '@/modules/recibos/reservados'
 import DocumentosClient from './DocumentosClient'
 
 export const dynamic = 'force-dynamic'
@@ -79,8 +80,7 @@ export default async function DocumentosPage({
     supabase.from('empleados').select('id', { count: 'exact', head: true }).eq('empresa_id', empresaSel.id).eq('activo', true),
     // Un recibo mensual por empleado activo y mes: con ~90 empleados el año pasa de
     // 1000 filas, así que también se pagina (si no, los últimos meses "no tenían" recibos).
-    // Sin permiso de recibos (perfiles.ve_recibos) ni se consulta: la RLS devolvería vacío.
-    !sesion?.veRecibos ? Promise.resolve({ data: [], error: null }) : traerTodo((d, h) =>
+    traerTodo((d, h) =>
       supabase
         .from('recibos_sueldo')
         .select('periodo, empleado_id, empleados!inner(empresa_id, activo)')
@@ -99,6 +99,22 @@ export default async function DocumentosPage({
 
   // Nunca tragarse un error de Supabase (AGENTS.md §10): si la tabla no existe
   // (migración 17 sin aplicar) o falla la consulta, se dice, no se muestra "Sin cargar".
+  // Las copias firmadas de recibos RESERVADOS (migración 45) se listan pero no se abren
+  // sin ve_recibos: la pantalla las marca con candado. El que decide es /api/archivo.
+  // Solo se pregunta por la carpeta de recibos (las copias siempre caen ahí): una
+  // consulta en vez de una por cada 200 documentos del año. Si la base no contesta, se
+  // marcan todas las de esa carpeta (ante la duda, candado) y el resto de la pantalla sigue.
+  let reservados: string[] = []
+  const deRecibos = (docsRes.data ?? []).filter((d) => raizCarpeta(d.carpeta) === CARPETA_RECIBOS)
+  if (!sesion?.veRecibos && deRecibos.length > 0) {
+    try {
+      const bloqueados = await pathsBloqueados(supabase, false, deRecibos.map((d) => d.path))
+      reservados = deRecibos.filter((d) => bloqueados.has(d.path)).map((d) => d.id)
+    } catch (e) {
+      console.error('[documentos] reservados:', e)
+      reservados = deRecibos.map((d) => d.id)
+    }
+  }
   const errorCarga = docsRes.error ?? empRes.error ?? recRes.error
   if (errorCarga) {
     return (
@@ -122,7 +138,7 @@ export default async function DocumentosPage({
       recibosPorPeriodo={Object.fromEntries(empleadosConReciboPorPeriodo(recRes.data ?? []))}
       empleadosActivos={empRes.count ?? 0}
       canEdit={canEdit}
-      veRecibos={sesion?.veRecibos === true}
+      reservados={reservados}
     />
   )
 }

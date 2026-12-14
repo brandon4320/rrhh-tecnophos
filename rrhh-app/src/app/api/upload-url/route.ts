@@ -5,7 +5,7 @@ import { getSignedUploadUrl } from '@/lib/r2/operations'
 import { esPeriodoFuturo, esTipoRecibo, periodoDesdeMes, validarArchivoRecibo } from '@/lib/recibos'
 import { SIN_PERMISO_PESTCONTROL, pathAdjunto, validarAdjunto } from '@/modules/pestcontrol/reglas'
 import { pdb } from '@/modules/pestcontrol/db'
-import { SIN_PERMISO_RECIBOS, esCarpetaRecibos, normalizarCarpeta, pathDocumento, sanitizarNombreArchivo, validarArchivoDocumento } from '@/modules/documentos/reglas'
+import { normalizarCarpeta, pathDocumento, sanitizarNombreArchivo, validarArchivoDocumento } from '@/modules/documentos/reglas'
 
 /** Extensión segura para la clave en R2 (el nombre viene del cliente). */
 function extensionDe(nombre: string): string {
@@ -38,7 +38,6 @@ export async function POST(request: NextRequest) {
   // Comprobantes de sueldo: se cuelgan del EMPLEADO, no de un certificado.
   // Misma regla: solo se firma si el empleado es visible por RLS para este usuario.
   if (body?.recurso === 'recibo') {
-    if (!sesion.veRecibos) return NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 })
     const periodo = periodoDesdeMes(body?.periodo)
     const tipo = esTipoRecibo(body?.tipo) ? body.tipo : 'mensual'
     if (!empleadoId || !nombre || !periodo) {
@@ -80,7 +79,6 @@ export async function POST(request: NextRequest) {
     const { data: emp } = await supabase.from('empresas').select('id').eq('id', empresaId).maybeSingle()
     if (!emp) return NextResponse.json({ error: 'Empresa no encontrada o sin permiso.' }, { status: 403 })
     const carpeta = normalizarCarpeta(body?.carpeta)
-    if (esCarpetaRecibos(carpeta) && !sesion.veRecibos) return NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 })
     const path = pathDocumento(empresaId, periodo, carpeta, nombre)
     const url = await getSignedUploadUrl(path, mimeType, 300)
     return NextResponse.json({ url, path })

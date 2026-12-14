@@ -3,6 +3,7 @@ import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { sesionApi } from '@/lib/auth/session'
 import { RRHH_ROLES } from '@/lib/auth/roles'
 import { r2, R2_BUCKET } from '@/lib/r2/client'
+import { pathsBloqueados, SIN_PERMISO_RESERVADO } from '@/modules/recibos/reservados'
 
 const UUID = /^[0-9a-f-]{36}$/i
 /** Vercel corta las respuestas en ~4,5 MB: más grande que esto no se intenta por acá. */
@@ -17,7 +18,7 @@ const MAX_BYTES = 4_000_000
 export async function GET(request: NextRequest) {
   const s = await sesionApi(RRHH_ROLES, 'No tenés permisos para descargar documentación.')
   if ('error' in s) return s.error
-  const { supabase } = s
+  const { supabase, sesion } = s
 
   const id = request.nextUrl.searchParams.get('id') ?? ''
   const tipo = request.nextUrl.searchParams.get('tipo')
@@ -27,6 +28,14 @@ export async function GET(request: NextRequest) {
     ? await supabase.from('archivos').select('path').eq('id', id).maybeSingle()
     : await supabase.from('documentos_mensuales').select('path').eq('id', id).maybeSingle()
   if (!data?.path) return NextResponse.json({ error: 'No encontrado o sin permiso' }, { status: 404 })
+  try {
+    if ((await pathsBloqueados(supabase, sesion.veRecibos, [data.path])).has(data.path)) {
+      return NextResponse.json({ error: SIN_PERMISO_RESERVADO }, { status: 403 })
+    }
+  } catch (e) {
+    console.error('[api/carpeta/archivo] reservados:', e)
+    return NextResponse.json({ error: 'No se pudo verificar el permiso. Probá de nuevo.' }, { status: 503 })
+  }
 
   const obj = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: data.path }))
   if ((obj.ContentLength ?? 0) > MAX_BYTES) return NextResponse.json({ error: 'Demasiado grande para este camino' }, { status: 413 })
