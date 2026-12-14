@@ -38,8 +38,9 @@ interface Props {
   empleadosActivos: number
   canEdit: boolean
   /**
-   * Ids de los archivos que esta persona ve pero no puede abrir ni borrar: copias firmadas de
-   * recibos RESERVADOS (migración 45) cuando no tiene perfiles.ve_recibos. Lo decide el server.
+   * Ids de los archivos de la carpeta de recibos que esta persona ve pero no puede abrir
+   * (migraciones 45-47: ve_recibos, recibos_empresas y la reserva). Lo decide el server; acá
+   * tampoco se ofrece borrarlos.
    */
   reservados: string[]
 }
@@ -657,8 +658,8 @@ function ListaArchivos({
                 .filter(Boolean).join(' · ')}
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground" title="Solo lo pueden abrir Brandon y Mariano">
-            <Lock className="size-3" strokeWidth={2} /> Reservado
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground" title="No tenés permiso para abrirlo">
+            <Lock className="size-3" strokeWidth={2} /> Restringido
           </span>
         </li>
       ) : (

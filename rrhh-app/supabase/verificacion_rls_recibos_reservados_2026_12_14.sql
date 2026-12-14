@@ -1,6 +1,6 @@
 -- ============================================================
--- Verificación de la migración 45 (recibos de administrativos reservados)
--- Se corre DESPUÉS de aplicar la 45. NO escribe nada: todo termina en `rollback`.
+-- Verificación de las migraciones 45 a 47 (quién abre cada recibo de sueldo)
+-- Se corre DESPUÉS de aplicar la 47. NO escribe nada: todo termina en `rollback`.
 -- ============================================================
 --
 -- Por cada usuario de Gestión se finge su sesión (rol `authenticated` + su JWT en
@@ -9,7 +9,8 @@
 --
 --   ve_rec / ve_res      cuántos recibos ve en total / cuántos de reservados
 --   abre_res             ¿la base le diría a /api/archivo que lo puede abrir?
---                        (= el path NO sale de app_paths_reservados o tiene ve_recibos)
+--                        (= el path NO sale de app_paths_bloqueados, migración 47)
+--   abre_op / abre_ros   lo mismo para un operario de Tecnophos Bahía Blanca / de Rosario
 --   cambia_res           ¿puede modificar el recibo reservado? (update de `notas`)
 --   borra_res            ¿puede borrar el recibo reservado?
 --   desreserva           ¿puede sacarle la reserva al empleado?
@@ -17,8 +18,9 @@
 --   cambia_op            ¿puede modificar el recibo del operario?
 --
 -- Qué tiene que dar:
---   · Administrador y Mariano (ve_recibos):  abre_res, cambia_res, borra_res, desreserva,
---     mail_res, cambia_op = true
+--   · Administrador y Mariano (ve_recibos):  todo true
+--   · Migración 47: Aylen abre_op = true y abre_ros = false; Soledad abre_op = false y
+--     abre_ros = true; Magali, Nicole, Marcelo: los dos false
 --   · El resto de RRHH:  ve_rec > 0 y ve_res > 0 (los ve), abre_res, cambia_res, borra_res,
 --     desreserva y mail_res = FALSE, cambia_op = true
 --   · Soledad (solo Rosario): ve solo lo de Rosario; si el elegido no es de Rosario, ve_res
@@ -32,7 +34,7 @@ begin;
 
 create temp table rls_check (
   quien text, rol text, ve_recibos boolean, empresa text,
-  ve_rec int, ve_res int, abre_res boolean, cambia_res boolean, borra_res boolean,
+  ve_rec int, ve_res int, abre_res boolean, abre_op boolean, abre_ros boolean, cambia_res boolean, borra_res boolean,
   desreserva boolean, mail_res boolean, cambia_op boolean
 ) on commit drop;
 grant insert on rls_check to authenticated;
@@ -46,8 +48,9 @@ declare
   usuarios jsonb;
   u jsonb;
   rec_res record;   -- un recibo de un empleado reservado
-  rec_op  record;   -- un recibo de un operario
-  n_rec int; n_res int; v_abre boolean; v_cambia boolean; v_borra boolean;
+  rec_op  record;   -- un recibo de un operario de Tecnophos Bahía Blanca
+  rec_ros record;   -- uno de un operario de Tecnophos Rosario
+  n_rec int; n_res int; v_abre boolean; v_abre_op boolean; v_abre_ros boolean; v_cambia boolean; v_borra boolean;
   v_desres boolean; v_mail boolean; v_op boolean; n int;
 begin
   select jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre, 'rol', p.rol,
@@ -59,10 +62,13 @@ begin
     from recibos_sueldo r join empleados e on e.id = r.empleado_id
    where e.recibo_reservado order by r.created_at desc limit 1;
   select r.id, r.path, r.empleado_id into rec_op
-    from recibos_sueldo r join empleados e on e.id = r.empleado_id
-   where not e.recibo_reservado order by r.created_at desc limit 1;
-  if rec_res.id is null or rec_op.id is null then
-    raise exception 'Hace falta al menos un recibo de un reservado y uno de un operario para probar.';
+    from recibos_sueldo r join empleados e on e.id = r.empleado_id join empresas em on em.id = e.empresa_id
+   where not e.recibo_reservado and em.slug = 'tecnophos-bb' order by r.created_at desc limit 1;
+  select r.id, r.path, r.empleado_id into rec_ros
+    from recibos_sueldo r join empleados e on e.id = r.empleado_id join empresas em on em.id = e.empresa_id
+   where not e.recibo_reservado and em.slug = 'tecnophos-rosario' order by r.created_at desc limit 1;
+  if rec_res.id is null or rec_op.id is null or rec_ros.id is null then
+    raise exception 'Hace falta un recibo de un reservado y uno de un operario de Bahía Blanca y otro de Rosario.';
   end if;
 
   perform set_config('role', 'authenticated', true);
@@ -76,8 +82,9 @@ begin
       where exists (select 1 from empleados e where e.id = r.empleado_id and e.recibo_reservado);
 
     -- Lo mismo que decide /api/archivo: reservado y sin ve_recibos = no se firma.
-    v_abre := coalesce((u->>'ve')::boolean, false)
-              or not exists (select 1 from app_paths_reservados(array[rec_res.path]));
+    v_abre := not exists (select 1 from app_paths_bloqueados(array[rec_res.path]));
+    v_abre_op := not exists (select 1 from app_paths_bloqueados(array[rec_op.path]));
+    v_abre_ros := not exists (select 1 from app_paths_bloqueados(array[rec_ros.path]));
 
     -- Cada intento va en su propio bloque (= savepoint): si la base lo frena con un error,
     -- se anota false y se sigue. Lo que sí pasa se deshace con el rollback final.
@@ -112,7 +119,7 @@ begin
 
     insert into rls_check values (
       u->>'nombre', u->>'rol', (u->>'ve')::boolean, coalesce(u->>'empresa', 'todas'),
-      n_rec, n_res, v_abre, v_cambia, v_borra, v_desres, v_mail, v_op);
+      n_rec, n_res, v_abre, v_abre_op, v_abre_ros, v_cambia, v_borra, v_desres, v_mail, v_op);
   end loop;
 end $$;
 

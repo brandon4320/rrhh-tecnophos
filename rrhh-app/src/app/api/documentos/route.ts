@@ -124,8 +124,8 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: `No se pudo eliminar el documento: ${error.message}` }, { status: 500 })
   }
   if (!doc) {
-    // La RLS no deja borrar la copia de un recibo reservado sin ve_recibos
-    // (migración 45), pero sí verla: se dice por qué en vez de "no encontrado".
+    // La RLS no deja borrar un recibo del Mensual que esta persona no puede abrir
+    // (migración 47), pero sí verlo: se dice por qué en vez de "no encontrado".
     const { data: visible } = await supabase.from('documentos_mensuales').select('id').eq('id', id).maybeSingle()
     if (visible) return NextResponse.json({ error: SIN_PERMISO_RESERVADO }, { status: 403 })
     return NextResponse.json({ error: 'Documento no encontrado' }, { status: 404 })

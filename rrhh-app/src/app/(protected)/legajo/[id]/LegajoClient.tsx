@@ -39,8 +39,10 @@ interface Props {
   tiposCertificado: TipoCertificado[]
   empresas: Empresa[]
   recibos: Recibo[]
-  /** Abre los recibos RESERVADOS (perfiles.ve_recibos, migración 45). */
+  /** Abre todos los recibos, también los RESERVADOS (perfiles.ve_recibos). */
   veRecibos: boolean
+  /** Empresas cuyos recibos no reservados abre (perfiles.recibos_empresas, migración 47). */
+  recibosEmpresas: string[]
   /** EPP y ropa entregados desde Stock. */
   epp: MovimientoEpp[]
   isAdmin: boolean
@@ -94,6 +96,7 @@ export default function LegajoClient({
   empresas,
   recibos,
   veRecibos,
+  recibosEmpresas,
   epp,
   canEdit,
   certInicial = null,
@@ -734,7 +737,7 @@ export default function LegajoClient({
             empresaSlug={empleado.empresa?.slug ?? 'docs'}
             recibos={recibos}
             canEdit={canEdit}
-            bloqueado={empleado.recibo_reservado === true && !veRecibos}
+            bloqueado={!veRecibos && (empleado.recibo_reservado === true || !recibosEmpresas.includes(empleado.empresa_id ?? ''))}
           />
         )}
         {pestana === 'epp' && <EppEntregado movimientos={epp} empresaSlug={empleado.empresa?.slug ?? null} />}

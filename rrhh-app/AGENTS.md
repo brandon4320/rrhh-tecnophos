@@ -162,31 +162,34 @@ seteado = solo esa — ej. Soledad solo ve Tecnophos Rosario).
 > **`perfiles` es de solo lectura para los usuarios** (migración 22): se escribe SOLO con
 > el cliente admin (service role). Antes cualquiera podía hacerse admin con un PATCH.
 >
-> **Recibos de sueldo — operarios abiertos, administrativos RESERVADOS** (migraciones 45 y 46,
-> 14/12/2026, acuerdo de Brandon, Mariano y Agus; reemplaza a la 23/41/42). Todo RRHH ve,
-> carga y borra los recibos de las empresas que ya ve (Soledad, Rosario), usa la pantalla
-> **Firmas** y manda los avisos; la carpeta "Recibos de sueldos" del Mensual es de todos. Un
-> recibo es **reservado** si su empleado tiene `empleados.recibo_reservado` (sector
-> Administración o Sistemas: un alta o un cambio a esos sectores lo reserva solo; los
-> **supervisores NO** desde la 46, porque entran a planta y Aylen y Soledad cargan sus recibos
-> en los portales;
-> sacarle la reserva es solo para quien tiene `ve_recibos` o por SQL). De un reservado se ve la
-> fila (nombre, mes, estado, fecha de firma: ninguna columna tiene montos) pero **el PDF solo
-> lo abre quien tiene `perfiles.ve_recibos`** (Brandon y Mariano). El candado real es la firma
-> de la URL: `/api/archivo`, `/api/carpeta` y `/api/carpeta/archivo` preguntan a
-> `app_paths_reservados()` (SECURITY DEFINER: mira TODAS las filas que apuntan al archivo) vía
-> `modules/recibos/reservados.ts` y no firman; si la base no contesta, tampoco firman. Vale
-> para el original, el firmado y la copia del Mensual (`clave_externa` `recibo-firmado:<id>`).
-> Para que nadie lo "desreserve": la RLS no deja modificar ni borrar los recibos de un reservado
-> ni su copia del Mensual sin `ve_recibos`, y el trigger `trg_empleados_recibo_reservado` no
-> deja sacar la reserva, cambiar el mail o el CUIL (el link de firma va a ese mail y pide ese
-> CUIL) ni borrar al empleado. CHECK `*_path_propio`: cada tabla apunta solo a sus prefijos
-> (`archivos` nunca a `recibos/`/`documentos/`/`firmas/`: /api/carpeta y el QR firman
-> `archivos.path` directo). Los recibos viejos del Mensual cargados a mano (carpetas
-> "Oficina") NO son reservados: no están vinculados a un empleado. En la UI, el legajo y el
-> Mensual muestran los reservados con un candado "Reservado" sin Ver ni borrar. **Al tocar una
+> **Recibos de sueldo — quién ABRE cada uno** (migraciones 45, 46 y 47, 14/12/2026,
+> acuerdo de Brandon, Mariano y Agus; reemplaza a la 23/41/42). Todo RRHH **ve la lista** de
+> recibos de las empresas que ya ve (nombre, mes, estado, fecha de firma: ninguna columna tiene
+> montos), los carga, usa la pantalla **Firmas** y manda los avisos. **Abrir el PDF** es otra cosa:
+> - `perfiles.ve_recibos` (Brandon y Mariano): abren todo.
+> - `perfiles.recibos_empresas` (uuid[], migración 47): las empresas cuyos recibos abre esa
+>   persona. Aylen: todas menos Rosario; Soledad: Rosario; el resto (y todo usuario nuevo):
+>   NULL = ninguno. Una empresa nueva **no se suma sola**. Se escribe por SQL o con el cliente admin.
+> - Los de `empleados.recibo_reservado` (sector Administración o Sistemas; un alta o un cambio a
+>   esos sectores lo reserva solo; los **supervisores NO** desde la 46, porque entran a planta y
+>   Aylen y Soledad cargan sus recibos en los portales): solo `ve_recibos`, aunque la empresa esté
+>   en la lista. Sacar la reserva: solo con `ve_recibos` o por SQL.
+>
+> El candado real es la firma de la URL: `/api/archivo`, `/api/carpeta` y `/api/carpeta/archivo`
+> preguntan a `app_paths_bloqueados()` (SECURITY DEFINER, decide con `auth.uid()`) vía
+> `modules/recibos/reservados.ts` y no firman; si la base no contesta, tampoco firman. Vale para
+> el original, el firmado, la copia firmada del Mensual (`clave_externa` `recibo-firmado:<id>`) y
+> todo lo que esté en la carpeta "Recibos de sueldos" del Mensual (también lo cargado a mano).
+> Borrar un recibo (o algo de la carpeta de recibos del Mensual) exige poder abrirlo (RLS de la 47).
+> Para que nadie "desreserve": la RLS no deja modificar ni borrar los recibos de un reservado ni
+> su copia del Mensual sin `ve_recibos`, y el trigger `trg_empleados_recibo_reservado` no deja
+> sacar la reserva, cambiar el mail o el CUIL (el link de firma va a ese mail y pide ese CUIL) ni
+> borrar al empleado. CHECK `*_path_propio`: cada tabla apunta solo a sus prefijos (`archivos`
+> nunca a `recibos/`/`documentos/`/`firmas/`: /api/carpeta y el QR firman `archivos.path`
+> directo). En la UI, el legajo y el Mensual muestran lo que no se puede abrir con un candado
+> "Restringido", sin Ver ni borrar (`getSesion().recibosEmpresas` lo espeja). **Al tocar una
 > ruta nueva que firme un archivo de `recibos/` o `documentos/`, pasala por `pathsBloqueados`.**
-> El estado real: `select nombre, ve_recibos from perfiles` y
+> El estado real: `select nombre, ve_recibos, recibos_empresas from perfiles` y
 > `select count(*) from empleados where recibo_reservado`.
 >
 > **Stock (migración 24, 2026-10-03):** `stock_movimientos.created_by` default `auth.uid()`
@@ -688,7 +691,7 @@ Argentina. Patrones obligatorios:
 - **Armar carpeta para planta** (`/carpeta?empresa=slug`, 2026-10-03): selección múltiple de la
   documentación de personas (filtro por sector = planta en Rosario), vehículos, empresa y
   mensual; el ZIP se arma en el NAVEGADOR (fflate, nivel 0) bajando cada archivo directo de R2
-  con URLs firmadas de `/api/carpeta` (solo lo que la RLS deja ver; los recibos reservados solo con `ve_recibos`).
+  con URLs firmadas de `/api/carpeta` (solo lo que la RLS deja ver; los recibos, solo los que esa persona puede abrir).
   Plan B por archivo: `/api/carpeta/archivo` (pasa por el server, hasta ~4 MB). Nombres en
   `modules/documentos/carpeta.ts` ("ART - vence 31-12-2026.pdf"). Depende del CORS de R2 (GET).
 - Helpers compartidos (2026-10-02): `lib/paginar.ts` (`traerTodo`: PostgREST corta en 1000

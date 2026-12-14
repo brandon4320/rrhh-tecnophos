@@ -895,6 +895,7 @@ export type Database = {
           empresa_acceso: string | null
           id: string
           nombre: string | null
+          recibos_empresas: string[] | null
           rol: string | null
           ve_accesos: boolean
           ve_recibos: boolean
@@ -904,6 +905,7 @@ export type Database = {
           empresa_acceso?: string | null
           id: string
           nombre?: string | null
+          recibos_empresas?: string[] | null
           rol?: string | null
           ve_accesos?: boolean
           ve_recibos?: boolean
@@ -913,6 +915,7 @@ export type Database = {
           empresa_acceso?: string | null
           id?: string
           nombre?: string | null
+          recibos_empresas?: string[] | null
           rol?: string | null
           ve_accesos?: boolean
           ve_recibos?: boolean

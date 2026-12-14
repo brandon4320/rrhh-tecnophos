@@ -18,8 +18,9 @@ interface Props {
   recibos: Recibo[]
   canEdit: boolean
   /**
-   * Recibos RESERVADOS de este empleado y quien mira no tiene ve_recibos (migración 45):
-   * se listan y se pueden cargar, pero no abrir ni borrar. Espeja la RLS y /api/archivo.
+   * Quien mira no puede abrir los recibos de este empleado (migraciones 45-47: no tiene
+   * ve_recibos y el empleado es reservado o su empresa no está en recibos_empresas): se
+   * listan y se pueden cargar, pero no abrir ni borrar. Espeja /api/archivo.
    */
   bloqueado: boolean
 }
@@ -243,8 +244,8 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
                         {/* Firmado → el firmado; si no, el que vino de Jaque. El original
                             sin firma sigue en R2 (no se toca), pero acá no hace falta. */}
                         {bloqueado ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground" title="Solo lo pueden abrir Brandon y Mariano">
-                            <Lock className="size-3" strokeWidth={2} /> Reservado
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground" title="No tenés permiso para abrirlo">
+                            <Lock className="size-3" strokeWidth={2} /> Restringido
                           </span>
                         ) : (
                           <button

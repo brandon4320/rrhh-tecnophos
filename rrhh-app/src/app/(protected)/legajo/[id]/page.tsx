@@ -36,9 +36,10 @@ export default async function LegajoPage({
       certificados={certificados ?? []}
       tiposCertificado={tiposCert ?? []}
       empresas={empresas ?? []}
-      // Recibos de sueldo: todo RRHH; veRecibos decide si abre los RESERVADOS (migración 45).
+      // Recibos de sueldo: todo RRHH los ve; abrirlos lo deciden veRecibos y recibosEmpresas (migraciones 45-47).
       recibos={recibos ?? []}
       veRecibos={sesion?.veRecibos === true}
+      recibosEmpresas={sesion?.recibosEmpresas ?? []}
       epp={(epp ?? []) as MovimientoEpp[]}
       isAdmin={sesion?.rol === 'admin'}
       canEdit={tieneRol(sesion?.rol ?? null, LEGAJO_ESCRITURA)}

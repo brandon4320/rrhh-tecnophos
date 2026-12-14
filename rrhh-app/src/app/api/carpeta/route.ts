@@ -18,9 +18,10 @@ function enTandas<T>(lista: T[], tam = 150): T[][] {
  * "Armar carpeta para planta": devuelve URLs firmadas (10 min) para bajar desde el
  * navegador los archivos elegidos y armar el ZIP ahí (sin pasar los archivos por
  * Vercel, que corta en 4,5 MB). Igual que /api/archivo, se firma SOLO lo que la RLS
- * deja ver al usuario: certificados de sus empresas y documentación mensual. Las
- * copias de recibos RESERVADOS (migración 45) solo se firman con perfiles.ve_recibos.
- * Lo que no vuelve de la consulta, o está reservado, simplemente no se firma.
+ * deja ver al usuario: certificados de sus empresas y documentación mensual. Los
+ * recibos (carpeta "Recibos de sueldos" del Mensual) solo se firman si esta persona los
+ * puede abrir: lo decide app_paths_bloqueados (migraciones 45-47) vía pathsBloqueados.
+ * Lo que no vuelve de la consulta, o está bloqueado, no se firma y vuelve en `reservados`.
  */
 export async function POST(request: NextRequest) {
   const s = await sesionApi(RRHH_ROLES, 'No tenés permisos para descargar documentación.')

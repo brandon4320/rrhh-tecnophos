@@ -1,19 +1,19 @@
 // ============================================================
-// Recibos RESERVADOS (migraciones 45 y 46): los de administrativos y
-// sistemas (`empleados.recibo_reservado`). Todo RRHH los ve listados, los carga
-// y les manda el aviso; el PDF solo lo abre quien tiene `perfiles.ve_recibos`
-// (Brandon y Mariano).
+// Quién ABRE cada recibo de sueldo (migraciones 45 a 47). Todo RRHH ve la lista,
+// carga recibos, usa Firmas y manda avisos; abrir el PDF es otra cosa:
+//   · perfiles.ve_recibos (Brandon y Mariano): abren todo.
+//   · perfiles.recibos_empresas: las empresas cuyos recibos abre esa persona
+//     (Aylen: todas menos Rosario; Soledad: Rosario). Vacío = ninguno.
+//   · Los de empleados.recibo_reservado (Administración y Sistemas): solo ve_recibos.
 //
 // El PDF vive en R2 y se abre únicamente con una URL que firma el servidor, así
-// que el candado real es este: toda ruta que firma un archivo de `recibos/` o
-// `documentos/` pregunta acá antes. La respuesta sale de la base
-// (`app_paths_reservados`, SECURITY DEFINER): mira TODAS las filas que apuntan
-// a ese archivo, no solo las que la persona ve, así una fila propia apuntando
-// al archivo de otro no lo abre.
+// que el candado real es no firmar: /api/archivo, /api/carpeta y
+// /api/carpeta/archivo preguntan acá. La regla vive en la base
+// (app_paths_bloqueados, SECURITY DEFINER, mira la sesión): la UI solo la espeja.
 // ============================================================
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-export const SIN_PERMISO_RESERVADO = 'Este recibo es reservado: solo lo pueden abrir Brandon y Mariano.'
+export const SIN_PERMISO_RESERVADO = 'No tenés permiso para abrir este recibo.'
 
 /** Solo estos prefijos pueden ser de un recibo (los CHECK de la migración 45 lo imponen). */
 export function puedeSerReservado(path: string): boolean {
@@ -21,15 +21,16 @@ export function puedeSerReservado(path: string): boolean {
 }
 
 /**
- * Cuáles de estos paths son de recibos reservados. LANZA si la base no
- * contesta: quien llama tiene que cortar (no firmar) ante la duda.
+ * Cuáles de estos paths NO puede abrir la persona de la sesión (la base lo
+ * decide con auth.uid(): ve_recibos, recibos_empresas y la reserva). LANZA si la
+ * base no contesta: quien llama tiene que cortar (no firmar) ante la duda.
  */
 export async function pathsReservados(supabase: SupabaseClient, paths: string[]): Promise<Set<string>> {
   const candidatos = [...new Set(paths.filter(puedeSerReservado))]
   const out = new Set<string>()
   for (let i = 0; i < candidatos.length; i += 200) {
-    const { data, error } = await supabase.rpc('app_paths_reservados', { p_paths: candidatos.slice(i, i + 200) })
-    if (error) throw new Error(`app_paths_reservados: ${error.message}`)
+    const { data, error } = await supabase.rpc('app_paths_bloqueados', { p_paths: candidatos.slice(i, i + 200) })
+    if (error) throw new Error(`app_paths_bloqueados: ${error.message}`)
     for (const fila of (data ?? []) as unknown[]) {
       // `returns setof text` llega como lista de strings.
       if (typeof fila === 'string') out.add(fila)

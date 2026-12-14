@@ -628,6 +628,7 @@ export default function EmpleadosClient({ filas: filasServer, empresaSel, alcanc
             empresas={legajoListo.empresas}
             recibos={legajoListo.recibos}
             veRecibos={legajoListo.veRecibos}
+            recibosEmpresas={legajoListo.recibosEmpresas}
             epp={legajoListo.epp}
             isAdmin={legajoListo.isAdmin}
             canEdit={legajoListo.canEdit}

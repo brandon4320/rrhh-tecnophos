@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
-import { CARPETA_RECIBOS, DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo, raizCarpeta } from '@/modules/documentos/reglas'
+import { DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo, raizCarpeta } from '@/modules/documentos/reglas'
 import { traerTodo } from '@/lib/paginar'
 import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
@@ -99,13 +99,15 @@ export default async function DocumentosPage({
 
   // Nunca tragarse un error de Supabase (AGENTS.md §10): si la tabla no existe
   // (migración 17 sin aplicar) o falla la consulta, se dice, no se muestra "Sin cargar".
-  // Las copias firmadas de recibos RESERVADOS (migración 45) se listan pero no se abren
-  // sin ve_recibos: la pantalla las marca con candado. El que decide es /api/archivo.
+  // Los recibos de la carpeta "Recibos de sueldos" se listan para todo RRHH, pero solo los
+  // abre quien tiene permiso (migraciones 45-47): la pantalla marca con candado los que
+  // esta persona no puede abrir. El que decide es /api/archivo.
   // Solo se pregunta por la carpeta de recibos (las copias siempre caen ahí): una
   // consulta en vez de una por cada 200 documentos del año. Si la base no contesta, se
   // marcan todas las de esa carpeta (ante la duda, candado) y el resto de la pantalla sigue.
   let reservados: string[] = []
-  const deRecibos = (docsRes.data ?? []).filter((d) => raizCarpeta(d.carpeta) === CARPETA_RECIBOS)
+  // Misma regla que la base (app_paths_bloqueados): raíz que empieza con "recibo".
+  const deRecibos = (docsRes.data ?? []).filter((d) => raizCarpeta(d.carpeta).toLowerCase().startsWith('recibo'))
   if (!sesion?.veRecibos && deRecibos.length > 0) {
     try {
       const bloqueados = await pathsBloqueados(supabase, false, deRecibos.map((d) => d.path))
