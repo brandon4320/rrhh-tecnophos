@@ -162,12 +162,14 @@ seteado = solo esa — ej. Soledad solo ve Tecnophos Rosario).
 > **`perfiles` es de solo lectura para los usuarios** (migración 22): se escribe SOLO con
 > el cliente admin (service role). Antes cualquiera podía hacerse admin con un PATCH.
 >
-> **Recibos de sueldo — operarios abiertos, administrativos RESERVADOS** (migración 45,
+> **Recibos de sueldo — operarios abiertos, administrativos RESERVADOS** (migraciones 45 y 46,
 > 14/12/2026, acuerdo de Brandon, Mariano y Agus; reemplaza a la 23/41/42). Todo RRHH ve,
 > carga y borra los recibos de las empresas que ya ve (Soledad, Rosario), usa la pantalla
 > **Firmas** y manda los avisos; la carpeta "Recibos de sueldos" del Mensual es de todos. Un
 > recibo es **reservado** si su empleado tiene `empleados.recibo_reservado` (sector
-> Administración, Supervisor o Sistemas: un alta o un cambio a esos sectores lo reserva solo;
+> Administración o Sistemas: un alta o un cambio a esos sectores lo reserva solo; los
+> **supervisores NO** desde la 46, porque entran a planta y Aylen y Soledad cargan sus recibos
+> en los portales;
 > sacarle la reserva es solo para quien tiene `ve_recibos` o por SQL). De un reservado se ve la
 > fila (nombre, mes, estado, fecha de firma: ninguna columna tiene montos) pero **el PDF solo
 > lo abre quien tiene `perfiles.ve_recibos`** (Brandon y Mariano). El candado real es la firma
