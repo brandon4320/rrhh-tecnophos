@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import clsx from 'clsx'
 import {
-  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, Folder, FolderOpen, Plus, Trash2, Upload, Users, X,
+  ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, Folder, FolderOpen, Lock, Plus, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { EstadoPill } from '@/components/ui/estado-pill'
 import type { DocumentoMensual as DocumentoMensualFila } from '@/types'
@@ -16,7 +16,7 @@ import {
   CARPETA_RAIZ, CARPETA_RECIBOS, ESTADO_MES_LABEL, LABEL_RAIZ, MESES_CORTOS, anioMesAR, arbolCarpetas,
   carpetasDelMes, carpetasFijasDe, completitudMes, estadoMes, excedeNiveles, fmtBytes, MAX_NIVELES_CARPETA, normalizarCarpeta,
   periodoActual, periodoAnterior, periodoDe, rutasConArchivos, validarArchivoDocumento, type NodoCarpeta,
-  esCarpetaRecibos, SIN_PERMISO_RECIBOS, mesLiquidadoDe,
+  mesLiquidadoDe,
 } from '@/modules/documentos/reglas'
 import { fmtFechaAR } from '@/lib/fechas-ar'
 
@@ -37,9 +37,15 @@ interface Props {
   recibosPorPeriodo: Record<string, number>
   empleadosActivos: number
   canEdit: boolean
-  /** Puede ver los recibos de sueldo (perfiles.ve_recibos). Sin él, la carpeta no existe para esta persona. */
-  veRecibos: boolean
+  /**
+   * Ids de los archivos que esta persona ve pero no puede abrir ni borrar: copias firmadas de
+   * recibos RESERVADOS (migración 45) cuando no tiene perfiles.ve_recibos. Lo decide el server.
+   */
+  reservados: string[]
 }
+
+/** Ids reservados para quien mira: evita pasarlos por los tres niveles de carpetas. */
+const ReservadosCtx = createContext<ReadonlySet<string>>(new Set())
 
 const OTRA = '__otra__'
 /** Subidas en paralelo: cada archivo son 3 requests (firma, PUT a R2, registro). */
@@ -62,19 +68,15 @@ const btnMini = 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs fon
  * altas/bajas propias se reflejan al instante; lo que cargue otro usuario
  * aparece al cambiar de año/empresa o recargar.
  */
-export default function DocumentosClient({ empresa, paramEmpresa, anio, documentos, recibosPorPeriodo, empleadosActivos, canEdit, veRecibos }: Props) {
+export default function DocumentosClient({ empresa, paramEmpresa, anio, documentos, recibosPorPeriodo, empleadosActivos, canEdit, reservados }: Props) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLDivElement>(null)
   // Las carpetas fijas DE ESTA EMPRESA: Necochea maneja menos documentación que
   // las demás y no tiene sentido mostrarle cuatro carpetas que nunca va a llenar.
   // Memoizada para que sirva como dependencia estable de los useMemo de abajo.
-  // Sin permiso de recibos, "Recibos de sueldos" no es una carpeta para esta persona:
-  // ni se muestra ni cuenta como faltante en la completitud del mes.
-  const fijas = useMemo(() => {
-    const todas = carpetasFijasDe(empresa.slug)
-    return veRecibos ? todas : todas.filter((c) => c !== CARPETA_RECIBOS)
-  }, [empresa.slug, veRecibos])
+  const fijas = useMemo(() => carpetasFijasDe(empresa.slug), [empresa.slug])
+  const setReservados = useMemo(() => new Set(reservados), [reservados])
   // "Hoy" fijo por montaje (y en hora AR): así el SSR en UTC y el browser coinciden
   // y el memo de meses tiene una dependencia estable.
   const [hoy] = useState(() => new Date())
@@ -182,7 +184,6 @@ export default function DocumentosClient({ empresa, paramEmpresa, anio, document
       return toast.error(`La ruta tiene demasiadas carpetas anidadas (el máximo es ${MAX_NIVELES_CARPETA}).`)
     }
     if (form.carpeta === OTRA && !carpeta) return toast.error('Escribí el nombre de la carpeta.')
-    if (!veRecibos && esCarpetaRecibos(carpeta)) return toast.error(SIN_PERMISO_RECIBOS)
     for (const a of form.archivos) {
       const invalido = validarArchivoDocumento(a)
       if (invalido) return toast.error(invalido)
@@ -228,7 +229,10 @@ export default function DocumentosClient({ empresa, paramEmpresa, anio, document
   // ── Acciones sobre archivos ──
   async function ver(d: DocumentoMensual) {
     const res = await fetch(`/api/archivo?path=${encodeURIComponent(d.path)}`)
-    if (!res.ok) return toast.error('No se pudo abrir el archivo.')
+    if (!res.ok) {
+      const payload = await res.json().catch(() => null)
+      return toast.error(payload?.error ?? 'No se pudo abrir el archivo.')
+    }
     const { url } = await res.json()
     window.open(url, '_blank', 'noopener,noreferrer')
   }
@@ -266,6 +270,7 @@ export default function DocumentosClient({ empresa, paramEmpresa, anio, document
   const opcionesCarpeta = [...new Set<string>([...fijas, ...rutasDelAnio])]
 
   return (
+    <ReservadosCtx.Provider value={setReservados}>
     <div className="space-y-4 px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
       {/* ── Header ── */}
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -487,6 +492,7 @@ export default function DocumentosClient({ empresa, paramEmpresa, anio, document
         </div>
       </section>
     </div>
+    </ReservadosCtx.Provider>
   )
 }
 
@@ -636,10 +642,26 @@ function ListaArchivos({
   onEliminar: (d: DocumentoMensual) => void
   sangria: number
 }) {
+  // Hook antes del return temprano (reglas de hooks).
+  const reservados = useContext(ReservadosCtx)
   if (docs.length === 0) return null
   return (
     <ul className="divide-y divide-border">
-      {docs.map((d) => (
+      {docs.map((d) => reservados.has(d.id) ? (
+        <li key={d.id} className="flex items-center gap-3 py-2 pr-4" style={{ paddingLeft: `${1 + sangria * 0.85}rem` }}>
+          <FileText className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm text-foreground" title={d.nombre_archivo}>{d.nombre_archivo}</p>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {[d.created_at ? `cargado el ${fmtFechaAR(d.created_at)}` : '', d.origen === 'automatico' ? 'automático' : '']
+                .filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground" title="Solo lo pueden abrir Brandon y Mariano">
+            <Lock className="size-3" strokeWidth={2} /> Reservado
+          </span>
+        </li>
+      ) : (
         <li key={d.id} className="flex items-center gap-3 py-2 pr-4" style={{ paddingLeft: `${1 + sangria * 0.85}rem` }}>
           <FileText className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
           <div className="min-w-0 flex-1">

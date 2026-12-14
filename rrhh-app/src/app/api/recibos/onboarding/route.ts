@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sesionApi } from '@/lib/auth/session'
 import { RRHH_ROLES } from '@/lib/auth/roles'
-import { SIN_PERMISO_RECIBOS } from '@/modules/documentos/reglas'
 import { enviarMail, hayCanalMail, urlApp } from '@/lib/mail'
 import { linkDeFirma, mailOnboarding } from '@/modules/recibos/mail'
 import { crearToken } from '@/modules/recibos/servidor'
@@ -21,10 +20,11 @@ import {
  * se reintenta solo esa.
  *
  * ── Quién puede ──────────────────────────────────────────────
- * `perfiles.ve_recibos`, el permiso de la migración 23. No hay uno nuevo: quien
- * manda el link es quien después va a leer lo que se firmó. Se chequea a mano
- * porque el envío escribe con el cliente ADMIN (`recibo_mails` y
- * `recibo_tokens` no tienen policies de escritura para nadie). La LISTA, en
+ * Todo RRHH (migración 45). El envío escribe con el cliente ADMIN
+ * (`recibo_mails` y `recibo_tokens` no tienen policies de escritura para
+ * nadie). El mail va siempre al del empleado, y el mail y el CUIL de alguien
+ * con recibos reservados solo los cambian Brandon o Mariano (trigger de la 45):
+ * por eso mandar el link no abre un recibo reservado a nadie más. La LISTA, en
  * cambio, se vuelve a leer con el cliente de SESIÓN: así la RLS recorta por
  * `empresa_acceso` y nadie puede mandarle un mail a un empleado de una empresa
  * que no ve, aunque mande el id a mano.
@@ -43,10 +43,7 @@ const UUID = /^[0-9a-f-]{36}$/i
 export async function POST(request: Request) {
   const s = await sesionApi(RRHH_ROLES, 'No tenés permisos para esto.')
   if ('error' in s) return s.error
-  const { supabase, sesion } = s
-  if (!sesion.veRecibos) {
-    return NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 })
-  }
+  const { supabase } = s
 
   const cuerpo = (await request.json().catch(() => null)) as { ids?: unknown } | null
   const ids = Array.isArray(cuerpo?.ids) ? cuerpo.ids.filter((x): x is string => typeof x === 'string' && UUID.test(x)) : []

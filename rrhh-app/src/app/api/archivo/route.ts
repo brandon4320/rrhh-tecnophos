@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getSignedDownloadUrl, deleteFromR2 } from '@/lib/r2/operations'
 import { pdb } from '@/modules/pestcontrol/db'
+import { getSesion } from '@/lib/auth/session'
+import { pathsBloqueados, SIN_PERMISO_RESERVADO } from '@/modules/recibos/reservados'
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient()
@@ -47,6 +49,19 @@ export async function GET(request: NextRequest) {
       firmado = r.data
     }
     if (!fila && !firmado) return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
+
+    // Verla no alcanza para abrirla: el recibo de un administrativo se lista
+    // para todo RRHH pero el PDF solo lo abre quien tiene ve_recibos
+    // (migración 45). Si la base no contesta, no se firma.
+    const sesion = await getSesion()
+    try {
+      if ((await pathsBloqueados(supabase, sesion?.veRecibos === true, [path])).has(path)) {
+        return NextResponse.json({ error: SIN_PERMISO_RESERVADO }, { status: 403 })
+      }
+    } catch (e) {
+      console.error('[api/archivo] reservados:', e)
+      return NextResponse.json({ error: 'No se pudo verificar el permiso. Probá de nuevo.' }, { status: 503 })
+    }
   }
 
   const url = await getSignedDownloadUrl(path, 120)

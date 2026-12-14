@@ -314,6 +314,7 @@ export type Database = {
           id: string
           legajo: number | null
           nombre: string
+          recibo_reservado: boolean
           sector: string | null
           updated_at: string | null
         }
@@ -328,6 +329,7 @@ export type Database = {
           id?: string
           legajo?: number | null
           nombre: string
+          recibo_reservado?: boolean
           sector?: string | null
           updated_at?: string | null
         }
@@ -342,6 +344,7 @@ export type Database = {
           id?: string
           legajo?: number | null
           nombre?: string
+          recibo_reservado?: boolean
           sector?: string | null
           updated_at?: string | null
         }

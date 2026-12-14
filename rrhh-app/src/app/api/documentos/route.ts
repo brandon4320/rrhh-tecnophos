@@ -3,7 +3,8 @@ import { deleteFromR2, uploadToR2 } from '@/lib/r2/operations'
 import { sesionApi } from '@/lib/auth/session'
 import { LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { esPeriodoFuturo, periodoDesdeMes } from '@/lib/recibos'
-import { SIN_PERMISO_RECIBOS, esCarpetaRecibos, normalizarCarpeta, pathDocumento, validarArchivoDocumento } from '@/modules/documentos/reglas'
+import { normalizarCarpeta, pathDocumento, validarArchivoDocumento } from '@/modules/documentos/reglas'
+import { SIN_PERMISO_RESERVADO } from '@/modules/recibos/reservados'
 
 /**
  * Documentación mensual por empresa (tabla documentos_mensuales).
@@ -35,7 +36,6 @@ export async function POST(request: NextRequest) {
     const empresaId = String(body?.empresaId ?? '')
     const periodo = periodoDesdeMes(body?.periodo)
     const carpeta = normalizarCarpeta(body?.carpeta)
-    if (esCarpetaRecibos(carpeta) && !sesion.veRecibos) return NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 })
     const path = String(body?.path ?? '')
     const nombre = String(body?.nombre ?? '').trim()
     const mimeType = typeof body?.mimeType === 'string' ? body.mimeType : ''
@@ -74,7 +74,6 @@ export async function POST(request: NextRequest) {
   const empresaId = String(fd.get('empresaId') ?? '')
   const periodo = periodoDesdeMes(fd.get('periodo'))
   const carpeta = normalizarCarpeta(fd.get('carpeta'))
-  if (esCarpetaRecibos(carpeta) && !sesion.veRecibos) return NextResponse.json({ error: SIN_PERMISO_RECIBOS }, { status: 403 })
   const notas = String(fd.get('notas') ?? '').trim() || null
   if (!file || !empresaId || !periodo) return NextResponse.json({ error: 'Faltan datos' }, { status: 400 })
   if (esPeriodoFuturo(periodo)) return NextResponse.json({ error: 'El período no puede ser un mes futuro.' }, { status: 400 })
@@ -124,7 +123,13 @@ export async function DELETE(request: NextRequest) {
     console.error('[api/documentos] delete:', error.message)
     return NextResponse.json({ error: `No se pudo eliminar el documento: ${error.message}` }, { status: 500 })
   }
-  if (!doc) return NextResponse.json({ error: 'Documento no encontrado' }, { status: 404 })
+  if (!doc) {
+    // La RLS no deja borrar la copia de un recibo reservado sin ve_recibos
+    // (migración 45), pero sí verla: se dice por qué en vez de "no encontrado".
+    const { data: visible } = await supabase.from('documentos_mensuales').select('id').eq('id', id).maybeSingle()
+    if (visible) return NextResponse.json({ error: SIN_PERMISO_RESERVADO }, { status: 403 })
+    return NextResponse.json({ error: 'Documento no encontrado' }, { status: 404 })
+  }
 
   // La fila ya no existe: si R2 falla queda un objeto huérfano, pero para el
   // usuario la operación se completó. Se loguea, no se reporta como fallo.

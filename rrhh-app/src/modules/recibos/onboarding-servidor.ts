@@ -3,13 +3,13 @@
 //
 // Dos clientes distintos, a propósito:
 //
-//   · LEER la lista va con el cliente de SESIÓN. Las policies de la migración
-//     31 ya exigen `ve_recibos` y recortan por `empresa_acceso`, así que la
+//   · LEER la lista va con el cliente de SESIÓN. Las policies (migraciones 31
+//     y 45) exigen ser RRHH y recortan por `empresa_acceso`, así que la
 //     pantalla no necesita un guard propio que pueda quedar desfasado: si la
 //     RLS no deja ver a alguien, no aparece y punto.
 //   · ESCRIBIR va con el cliente ADMIN, porque `recibo_mails` y
 //     `recibo_tokens` no tienen policies de escritura para nadie. Por eso la
-//     ruta chequea `sesion.veRecibos` a mano ANTES de tocar el admin.
+//     ruta solo le escribe a quien salió de esa lista leída con la sesión.
 // ============================================================
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { traerTodo } from '@/lib/paginar'

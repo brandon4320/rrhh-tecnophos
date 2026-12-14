@@ -162,18 +162,30 @@ seteado = solo esa — ej. Soledad solo ve Tecnophos Rosario).
 > **`perfiles` es de solo lectura para los usuarios** (migración 22): se escribe SOLO con
 > el cliente admin (service role). Antes cualquiera podía hacerse admin con un PATCH.
 >
-> **Recibos de sueldo** (migración 23, 2026-10-03): solo los ve quien tiene
-> `perfiles.ve_recibos = true`. **Desde la migración 41 (09/12/2026, pedido de Agus) lo tienen
-> todos y viene prendido por defecto** en los usuarios nuevos; la RLS no cambió, así que sigue
-> haciendo falta ser RRHH y cada uno ve solo las empresas que ya ve (Soledad, Rosario). Para
-> sacárselo a alguien: `update perfiles set ve_recibos = false where …` (la 41 trae cómo volver
-> atrás). El estado real sale de `select nombre, ve_recibos from perfiles order by nombre;`.
-> Ojo: el permiso es UNO solo y da subir **Y** leer todos los recibos de las cuatro empresas;
-> no hay forma de habilitar la carga sin habilitar la lectura. Aplica a `recibos_sueldo` y a los
-> `documentos_mensuales` cuya carpeta raíz empieza con "recibo". `getSesion().veRecibos`
-> espeja la RLS en la UI (`esCarpetaRecibos()` en modules/documentos/reglas.ts) y las rutas
-> `/api/upload-url`, `/api/documentos` y `/api/recibos` cortan antes con 403. El permiso se
-> otorga por SQL o con el cliente admin (nadie se lo puede dar a sí mismo).
+> **Recibos de sueldo — operarios abiertos, administrativos RESERVADOS** (migración 45,
+> 14/12/2026, acuerdo de Brandon, Mariano y Agus; reemplaza a la 23/41/42). Todo RRHH ve,
+> carga y borra los recibos de las empresas que ya ve (Soledad, Rosario), usa la pantalla
+> **Firmas** y manda los avisos; la carpeta "Recibos de sueldos" del Mensual es de todos. Un
+> recibo es **reservado** si su empleado tiene `empleados.recibo_reservado` (sector
+> Administración, Supervisor o Sistemas: un alta o un cambio a esos sectores lo reserva solo;
+> sacarle la reserva es solo para quien tiene `ve_recibos` o por SQL). De un reservado se ve la
+> fila (nombre, mes, estado, fecha de firma: ninguna columna tiene montos) pero **el PDF solo
+> lo abre quien tiene `perfiles.ve_recibos`** (Brandon y Mariano). El candado real es la firma
+> de la URL: `/api/archivo`, `/api/carpeta` y `/api/carpeta/archivo` preguntan a
+> `app_paths_reservados()` (SECURITY DEFINER: mira TODAS las filas que apuntan al archivo) vía
+> `modules/recibos/reservados.ts` y no firman; si la base no contesta, tampoco firman. Vale
+> para el original, el firmado y la copia del Mensual (`clave_externa` `recibo-firmado:<id>`).
+> Para que nadie lo "desreserve": la RLS no deja modificar ni borrar los recibos de un reservado
+> ni su copia del Mensual sin `ve_recibos`, y el trigger `trg_empleados_recibo_reservado` no
+> deja sacar la reserva, cambiar el mail o el CUIL (el link de firma va a ese mail y pide ese
+> CUIL) ni borrar al empleado. CHECK `*_path_propio`: cada tabla apunta solo a sus prefijos
+> (`archivos` nunca a `recibos/`/`documentos/`/`firmas/`: /api/carpeta y el QR firman
+> `archivos.path` directo). Los recibos viejos del Mensual cargados a mano (carpetas
+> "Oficina") NO son reservados: no están vinculados a un empleado. En la UI, el legajo y el
+> Mensual muestran los reservados con un candado "Reservado" sin Ver ni borrar. **Al tocar una
+> ruta nueva que firme un archivo de `recibos/` o `documentos/`, pasala por `pathsBloqueados`.**
+> El estado real: `select nombre, ve_recibos from perfiles` y
+> `select count(*) from empleados where recibo_reservado`.
 >
 > **Stock (migración 24, 2026-10-03):** `stock_movimientos.created_by` default `auth.uid()`
 > (columna "Cargó"; los nombres se resuelven en el server con el cliente admin porque
@@ -674,7 +686,7 @@ Argentina. Patrones obligatorios:
 - **Armar carpeta para planta** (`/carpeta?empresa=slug`, 2026-10-03): selección múltiple de la
   documentación de personas (filtro por sector = planta en Rosario), vehículos, empresa y
   mensual; el ZIP se arma en el NAVEGADOR (fflate, nivel 0) bajando cada archivo directo de R2
-  con URLs firmadas de `/api/carpeta` (solo lo que la RLS deja ver; recibos solo con permiso).
+  con URLs firmadas de `/api/carpeta` (solo lo que la RLS deja ver; los recibos reservados solo con `ve_recibos`).
   Plan B por archivo: `/api/carpeta/archivo` (pasa por el server, hasta ~4 MB). Nombres en
   `modules/documentos/carpeta.ts` ("ART - vence 31-12-2026.pdf"). Depende del CORS de R2 (GET).
 - Helpers compartidos (2026-10-02): `lib/paginar.ts` (`traerTodo`: PostgREST corta en 1000

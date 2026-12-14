@@ -5,6 +5,7 @@ import { DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo } from '@/modules
 import { traerTodo } from '@/lib/paginar'
 import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
+import { pathsBloqueados } from '@/modules/recibos/reservados'
 import DocumentosClient from './DocumentosClient'
 
 export const dynamic = 'force-dynamic'
@@ -79,8 +80,7 @@ export default async function DocumentosPage({
     supabase.from('empleados').select('id', { count: 'exact', head: true }).eq('empresa_id', empresaSel.id).eq('activo', true),
     // Un recibo mensual por empleado activo y mes: con ~90 empleados el año pasa de
     // 1000 filas, así que también se pagina (si no, los últimos meses "no tenían" recibos).
-    // Sin permiso de recibos (perfiles.ve_recibos) ni se consulta: la RLS devolvería vacío.
-    !sesion?.veRecibos ? Promise.resolve({ data: [], error: null }) : traerTodo((d, h) =>
+    traerTodo((d, h) =>
       supabase
         .from('recibos_sueldo')
         .select('periodo, empleado_id, empleados!inner(empresa_id, activo)')
@@ -99,7 +99,19 @@ export default async function DocumentosPage({
 
   // Nunca tragarse un error de Supabase (AGENTS.md §10): si la tabla no existe
   // (migración 17 sin aplicar) o falla la consulta, se dice, no se muestra "Sin cargar".
-  const errorCarga = docsRes.error ?? empRes.error ?? recRes.error
+  // Las copias firmadas de recibos RESERVADOS (migración 45) se listan pero no se abren
+  // sin ve_recibos: la pantalla las marca con candado. El que decide es /api/archivo.
+  let reservados: string[] = []
+  let errorReservados: { message: string } | null = null
+  if (!docsRes.error) {
+    try {
+      const bloqueados = await pathsBloqueados(supabase, sesion?.veRecibos === true, (docsRes.data ?? []).map((d) => d.path))
+      reservados = (docsRes.data ?? []).filter((d) => bloqueados.has(d.path)).map((d) => d.id)
+    } catch (e) {
+      errorReservados = { message: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  const errorCarga = docsRes.error ?? empRes.error ?? recRes.error ?? errorReservados
   if (errorCarga) {
     return (
       <div className="px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
@@ -122,7 +134,7 @@ export default async function DocumentosPage({
       recibosPorPeriodo={Object.fromEntries(empleadosConReciboPorPeriodo(recRes.data ?? []))}
       empleadosActivos={empRes.count ?? 0}
       canEdit={canEdit}
-      veRecibos={sesion?.veRecibos === true}
+      reservados={reservados}
     />
   )
 }

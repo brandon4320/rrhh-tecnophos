@@ -39,7 +39,7 @@ interface Props {
   tiposCertificado: TipoCertificado[]
   empresas: Empresa[]
   recibos: Recibo[]
-  /** Puede ver los recibos de sueldo (perfiles.ve_recibos). */
+  /** Abre los recibos RESERVADOS (perfiles.ve_recibos, migración 45). */
   veRecibos: boolean
   /** EPP y ropa entregados desde Stock. */
   epp: MovimientoEpp[]
@@ -447,8 +447,8 @@ export default function LegajoClient({
   const frac = certs.length ? vigentes / certs.length : 0
   const tabs = [
     { k: 'certs' as const, t: 'Certificados', n: certs.length },
-    // Recibos: solo con permiso (la RLS ya devuelve vacío sin él; la pestaña ni aparece).
-    ...(veRecibos ? [{ k: 'sueldo' as const, t: 'Sueldo', n: recibos.length }] : []),
+    // Recibos: todo RRHH (migración 45). Los de un empleado reservado se listan con candado.
+    { k: 'sueldo' as const, t: 'Sueldo', n: recibos.length },
     { k: 'epp' as const, t: 'EPP', n: epp.length },
     { k: 'datos' as const, t: 'Datos', n: null },
   ]
@@ -728,8 +728,14 @@ export default function LegajoClient({
       </div>
       <section className="-mt-2">
         {pestana === 'certs' && certificados}
-        {pestana === 'sueldo' && veRecibos && (
-          <RecibosSueldo empleadoId={empleado.id} empresaSlug={empleado.empresa?.slug ?? 'docs'} recibos={recibos} canEdit={canEdit} />
+        {pestana === 'sueldo' && (
+          <RecibosSueldo
+            empleadoId={empleado.id}
+            empresaSlug={empleado.empresa?.slug ?? 'docs'}
+            recibos={recibos}
+            canEdit={canEdit}
+            bloqueado={empleado.recibo_reservado === true && !veRecibos}
+          />
         )}
         {pestana === 'epp' && <EppEntregado movimientos={epp} empresaSlug={empleado.empresa?.slug ?? null} />}
         {pestana === 'datos' && datos}

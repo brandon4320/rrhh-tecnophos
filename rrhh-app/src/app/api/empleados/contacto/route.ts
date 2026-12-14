@@ -20,7 +20,9 @@ import { validarContacto } from '@/lib/contacto'
  * reemplazar a la RLS.
  *
  * No pide `ve_recibos`: esto es un dato del legajo, no un recibo. Que hoy se
- * edite desde /firmas es dónde está el botón, no de quién es el dato.
+ * edite desde /firmas es dónde está el botón, no de quién es el dato. La
+ * excepción son los empleados con recibos RESERVADOS (migración 45): ahí lo
+ * frena un trigger de la base y se devuelve su mensaje.
  *
  * El cambio queda en `auditoria` por el trigger de la migración 28: quién,
  * cuándo, y los valores de antes y después.
@@ -134,6 +136,10 @@ export async function PATCH(request: Request) {
     .maybeSingle()
 
   if (error) {
+    // 42501 = lo frenó el trigger de la migración 45: el mail y el CUIL de alguien con
+    // recibos reservados solo los cambian Brandon o Mariano (el aviso de firma va a ese
+    // mail y se entra con ese CUIL). El texto es el del trigger, escrito para mostrarse.
+    if (error.code === '42501') return NextResponse.json({ error: error.message }, { status: 403 })
     console.error('[contacto] guardar:', error.message)
     return NextResponse.json({ error: 'No se pudo guardar. Probá de nuevo.' }, { status: 500 })
   }

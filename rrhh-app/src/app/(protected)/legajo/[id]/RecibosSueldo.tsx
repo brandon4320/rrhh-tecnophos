@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { FileText, Plus, Trash2, ExternalLink, Upload, PenLine } from 'lucide-react'
+import { FileText, Plus, Trash2, ExternalLink, Upload, PenLine, Lock } from 'lucide-react'
 import type { Recibo } from '@/types'
 import { subirRecibo } from '@/lib/upload-client'
 import {
@@ -17,6 +17,11 @@ interface Props {
   empresaSlug: string
   recibos: Recibo[]
   canEdit: boolean
+  /**
+   * Recibos RESERVADOS de este empleado y quien mira no tiene ve_recibos (migración 45):
+   * se listan y se pueden cargar, pero no abrir ni borrar. Espeja la RLS y /api/archivo.
+   */
+  bloqueado: boolean
 }
 
 const inputCls =
@@ -28,7 +33,7 @@ const inputCls =
  * Cuando exista la carga automática, va a escribir en la misma tabla con
  * origen='automatico' — la UI no cambia.
  */
-export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdit }: Props) {
+export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdit, bloqueado }: Props) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [showForm, setShowForm] = useState(false)
@@ -86,7 +91,8 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
   async function handleVer(path: string) {
     const res = await fetch(`/api/archivo?path=${encodeURIComponent(path)}`)
     if (!res.ok) {
-      toast.error('No se pudo abrir el comprobante.')
+      const payload = await res.json().catch(() => null)
+      toast.error(payload?.error ?? 'No se pudo abrir el comprobante.')
       return
     }
     const { url } = await res.json()
@@ -236,13 +242,19 @@ export default function RecibosSueldo({ empleadoId, empresaSlug, recibos, canEdi
                         <EstadoFirma recibo={r} />
                         {/* Firmado → el firmado; si no, el que vino de Jaque. El original
                             sin firma sigue en R2 (no se toca), pero acá no hace falta. */}
-                        <button
-                          onClick={() => handleVer(r.firmado_path || r.path)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        >
-                          Ver <ExternalLink className="size-3" strokeWidth={2} />
-                        </button>
-                        {canEdit && (
+                        {bloqueado ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground" title="Solo lo pueden abrir Brandon y Mariano">
+                            <Lock className="size-3" strokeWidth={2} /> Reservado
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => handleVer(r.firmado_path || r.path)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            Ver <ExternalLink className="size-3" strokeWidth={2} />
+                          </button>
+                        )}
+                        {canEdit && !bloqueado && (
                           <button
                             onClick={() => handleEliminar(r)}
                             disabled={borrando === r.id}
