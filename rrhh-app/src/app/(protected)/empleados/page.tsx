@@ -130,6 +130,7 @@ export default async function EmpleadosPage({
         empresas: legajoVisible.empresas ?? [],
         recibos: legajoVisible.recibos ?? [],
         veRecibos: legajoVisible.sesion?.veRecibos === true,
+        recibosEmpresas: legajoVisible.sesion?.recibosEmpresas ?? [],
         epp: (legajoVisible.epp ?? []) as MovimientoEpp[],
         isAdmin: legajoVisible.sesion?.rol === 'admin',
         canEdit: tieneRol(legajoVisible.sesion?.rol ?? null, LEGAJO_ESCRITURA),

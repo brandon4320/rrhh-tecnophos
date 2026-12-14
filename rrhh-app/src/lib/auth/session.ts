@@ -17,10 +17,16 @@ export interface Sesion {
   rol: Rol
   empresaAcceso: string | null
   /**
-   * Abre los PDF de los recibos RESERVADOS (perfiles.ve_recibos, migraciones 45 y 46:
-   * administración y sistemas). Los demás recibos y la pantalla Firmas son de todo RRHH.
+   * Abre TODOS los recibos de sueldo, también los RESERVADOS (perfiles.ve_recibos:
+   * Brandon y Mariano; migraciones 45-47). La lista y la pantalla Firmas son de todo RRHH.
    */
   veRecibos: boolean
+  /**
+   * Empresas cuyos recibos NO reservados abre esta persona (perfiles.recibos_empresas,
+   * migración 47; vacío = ninguna). Solo espeja la regla en la UI: quien decide es
+   * app_paths_bloqueados() en el server.
+   */
+  recibosEmpresas: string[]
   /** Puede ver Pestcontrol (perfiles.ve_pestcontrol; la RLS de la migración 37 lo exige). */
   vePestcontrol: boolean
   /** Puede usar la planilla de accesos (perfiles.ve_accesos; la RLS de la migración 43 lo exige). */
@@ -56,6 +62,9 @@ export const getSesion = cache(async (): Promise<Sesion | null> => {
     rol: perfil.rol as Rol,
     empresaAcceso: perfil.empresa_acceso ?? null,
     veRecibos: perfil.ve_recibos === true,
+    recibosEmpresas: Array.isArray((perfil as { recibos_empresas?: unknown }).recibos_empresas)
+      ? ((perfil as { recibos_empresas: string[] }).recibos_empresas)
+      : [],
     vePestcontrol: (perfil as { ve_pestcontrol?: boolean }).ve_pestcontrol === true,
     veAccesos: (perfil as { ve_accesos?: boolean }).ve_accesos === true,
   }

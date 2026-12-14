@@ -26,7 +26,7 @@ describe('pathsReservados', () => {
   })
 
   it('devuelve lo que contesta la base (strings u objetos)', async () => {
-    const { cliente } = fake({ data: ['recibos/a.pdf', { app_paths_reservados: 'documentos/b.pdf' }], error: null })
+    const { cliente } = fake({ data: ['recibos/a.pdf', { app_paths_bloqueados: 'documentos/b.pdf' }], error: null })
     const r = await pathsReservados(cliente, ['recibos/a.pdf', 'documentos/b.pdf', 'recibos/c.pdf'])
     expect([...r].sort()).toEqual(['documentos/b.pdf', 'recibos/a.pdf'])
   })
