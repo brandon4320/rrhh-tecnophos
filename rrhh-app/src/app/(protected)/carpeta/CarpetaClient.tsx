@@ -191,9 +191,13 @@ export default function CarpetaClient({
       const body = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(body.error ?? 'No se pudo preparar la descarga.')
       const urls: Record<string, string> = body.urls ?? {}
+      // Recibos de administrativos (migración 45): el server no los firma sin ve_recibos.
+      // No es una falla de descarga: van aparte en el aviso y no se reintentan.
+      const reservados = new Set<string>(Array.isArray(body.reservados) ? body.reservados : [])
 
       const archivos: Zippable = {}
       const fallidos: string[] = []
+      const sinPermiso: string[] = []
       let hechos = 0
       let siguiente = 0
       // De a 4 en paralelo: rápido sin ahogar la conexión.
@@ -202,6 +206,12 @@ export default function CarpetaClient({
           const i = siguiente++
           const e = elegidos[i]
           const url = urls[e.id]
+          if (reservados.has(e.id)) {
+            sinPermiso.push(e.ruta)
+            hechos++
+            setProgreso({ hechos, total: elegidos.length })
+            continue
+          }
           try {
             if (!url) throw new Error('sin permiso')
             let datos: ArrayBuffer
@@ -224,7 +234,14 @@ export default function CarpetaClient({
           setProgreso({ hechos, total: elegidos.length })
         }
       }))
-      if (Object.keys(archivos).length === 0) throw new Error('No se pudo bajar ningún archivo. Revisá la conexión y probá de nuevo.')
+      if (Object.keys(archivos).length === 0) {
+        throw new Error(sinPermiso.length === elegidos.length
+          ? 'Los recibos elegidos son reservados: solo los pueden abrir Brandon y Mariano.'
+          : 'No se pudo bajar ningún archivo. Revisá la conexión y probá de nuevo.')
+      }
+      if (sinPermiso.length > 0) {
+        archivos[`${raiz}/RECIBOS RESERVADOS (NO INCLUIDOS).txt`] = strToU8(`Estos recibos son reservados: solo los pueden abrir Brandon y Mariano.\r\n\r\n${sinPermiso.join('\r\n')}\r\n`)
+      }
       if (fallidos.length > 0) {
         archivos[`${raiz}/NO SE PUDIERON DESCARGAR.txt`] = strToU8(`Estos archivos no se pudieron bajar (probá de nuevo o descargalos a mano):\r\n\r\n${fallidos.join('\r\n')}\r\n`)
       }

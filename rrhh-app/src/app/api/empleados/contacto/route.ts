@@ -136,10 +136,11 @@ export async function PATCH(request: Request) {
     .maybeSingle()
 
   if (error) {
-    // 42501 = lo frenó el trigger de la migración 45: el mail y el CUIL de alguien con
-    // recibos reservados solo los cambian Brandon o Mariano (el aviso de firma va a ese
-    // mail y se entra con ese CUIL). El texto es el del trigger, escrito para mostrarse.
-    if (error.code === '42501') return NextResponse.json({ error: error.message }, { status: 403 })
+    // RS403 = lo frenó el trigger de la migración 45 (SQLSTATE propio, no el 42501 de la
+    // RLS): el mail y el CUIL de alguien con recibos reservados solo los cambian Brandon o
+    // Mariano (el aviso de firma va a ese mail y se entra con ese CUIL). El texto es el del
+    // trigger, escrito para mostrarse.
+    if (error.code === 'RS403') return NextResponse.json({ error: error.message }, { status: 403 })
     console.error('[contacto] guardar:', error.message)
     return NextResponse.json({ error: 'No se pudo guardar. Probá de nuevo.' }, { status: 500 })
   }

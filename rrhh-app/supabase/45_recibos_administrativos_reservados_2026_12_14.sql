@@ -27,6 +27,8 @@
 -- Quiénes quedan reservados: los de sector Administración, Supervisor o Sistemas (sin importar
 -- mayúsculas ni acentos). Un alta o un cambio de sector a uno de esos lo reserva solo; sacarle
 -- la reserva a alguien es solo para Brandon y Mariano (o por SQL).
+-- Los errores del trigger usan el SQLSTATE propio 'RS403' (no 42501, que es también el de la
+-- RLS): /api/empleados/contacto muestra su texto solo para ese código.
 --
 -- Estado ANTES (13/12/2026, migración 42): ve_recibos solo Administrador y Mariano; el resto no
 -- veía ni filas ni carpeta de recibos. Policies: recibos_rrhh_all, documentos_mensuales_rrhh_all
@@ -91,24 +93,27 @@ begin
   if tg_op = 'DELETE' then
     if old.recibo_reservado and sin_permiso then
       raise exception 'Solo Brandon o Mariano pueden borrar a un empleado con recibos reservados.'
-        using errcode = '42501';
+        using errcode = 'RS403';
     end if;
     return old;
   end if;
 
-  -- Reservar nunca es peligroso: un sector reservado reserva solo.
-  if public.app_sector_reservado(new.sector) then
+  -- Reservar nunca es peligroso: un alta o un CAMBIO a un sector reservado reserva solo.
+  -- Solo en esos dos momentos: si fuera en cada update, sacarle la reserva a alguien que
+  -- sigue en Administración sería imposible (hasta para Brandon o por SQL).
+  if public.app_sector_reservado(new.sector)
+     and (tg_op = 'INSERT' or new.sector is distinct from old.sector) then
     new.recibo_reservado := true;
   end if;
 
   if tg_op = 'UPDATE' and old.recibo_reservado and sin_permiso then
     if not new.recibo_reservado then
       raise exception 'Solo Brandon o Mariano pueden sacarle la reserva de recibos a un empleado.'
-        using errcode = '42501';
+        using errcode = 'RS403';
     end if;
     if new.email is distinct from old.email or new.cuil is distinct from old.cuil then
       raise exception 'Solo Brandon o Mariano pueden cambiar el mail o el CUIL de un empleado con recibos reservados.'
-        using errcode = '42501';
+        using errcode = 'RS403';
     end if;
   end if;
   return new;

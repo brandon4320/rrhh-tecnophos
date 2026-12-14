@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
-import { DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo } from '@/modules/documentos/reglas'
+import { CARPETA_RECIBOS, DOC_COLUMNAS, anioMesAR, empleadosConReciboPorPeriodo, raizCarpeta } from '@/modules/documentos/reglas'
 import { traerTodo } from '@/lib/paginar'
 import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
@@ -101,17 +101,21 @@ export default async function DocumentosPage({
   // (migración 17 sin aplicar) o falla la consulta, se dice, no se muestra "Sin cargar".
   // Las copias firmadas de recibos RESERVADOS (migración 45) se listan pero no se abren
   // sin ve_recibos: la pantalla las marca con candado. El que decide es /api/archivo.
+  // Solo se pregunta por la carpeta de recibos (las copias siempre caen ahí): una
+  // consulta en vez de una por cada 200 documentos del año. Si la base no contesta, se
+  // marcan todas las de esa carpeta (ante la duda, candado) y el resto de la pantalla sigue.
   let reservados: string[] = []
-  let errorReservados: { message: string } | null = null
-  if (!docsRes.error) {
+  const deRecibos = (docsRes.data ?? []).filter((d) => raizCarpeta(d.carpeta) === CARPETA_RECIBOS)
+  if (!sesion?.veRecibos && deRecibos.length > 0) {
     try {
-      const bloqueados = await pathsBloqueados(supabase, sesion?.veRecibos === true, (docsRes.data ?? []).map((d) => d.path))
-      reservados = (docsRes.data ?? []).filter((d) => bloqueados.has(d.path)).map((d) => d.id)
+      const bloqueados = await pathsBloqueados(supabase, false, deRecibos.map((d) => d.path))
+      reservados = deRecibos.filter((d) => bloqueados.has(d.path)).map((d) => d.id)
     } catch (e) {
-      errorReservados = { message: e instanceof Error ? e.message : String(e) }
+      console.error('[documentos] reservados:', e)
+      reservados = deRecibos.map((d) => d.id)
     }
   }
-  const errorCarga = docsRes.error ?? empRes.error ?? recRes.error ?? errorReservados
+  const errorCarga = docsRes.error ?? empRes.error ?? recRes.error
   if (errorCarga) {
     return (
       <div className="px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
