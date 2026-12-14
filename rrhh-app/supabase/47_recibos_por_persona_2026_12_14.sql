@@ -80,6 +80,8 @@ $$;
 revoke execute on function public.app_paths_bloqueados(text[]) from public, anon;
 grant execute on function public.app_paths_bloqueados(text[]) to authenticated, service_role;
 -- (coalesce: una empresa desconocida = bloqueado; NULL = any(...) daría NULL y se colaría.)
+-- En las policies va `any((select f())::uuid[])`: sin el cast, Postgres lee `any(subconsulta)`
+-- y compara uuid con uuid[] (error 42883). Con el cast es un arreglo, calculado una vez.
 
 -- Borrar un recibo exige poder abrirlo (la pantalla solo ofrece Borrar en ese caso). Cargar
 -- y reemplazar sigue siendo de todo RRHH (policies de alta y cambio de la 45, sin tocar).
@@ -88,7 +90,7 @@ create policy recibos_baja on public.recibos_sueldo for delete to authenticated
   using ((select app_es_rrhh()) and exists (select 1 from empleados e where e.id = recibos_sueldo.empleado_id
     and ((select app_ve_todas_empresas()) or e.empresa_id = (select app_empresa_acceso()))
     and ((select app_ve_recibos())
-         or (not e.recibo_reservado and e.empresa_id = any((select app_recibos_empresas()))))));
+         or (not e.recibo_reservado and e.empresa_id = any((select app_recibos_empresas())::uuid[])))));
 
 drop policy if exists documentos_mensuales_baja on public.documentos_mensuales;
 create policy documentos_mensuales_baja on public.documentos_mensuales for delete to authenticated
@@ -96,7 +98,7 @@ create policy documentos_mensuales_baja on public.documentos_mensuales for delet
     and ((select app_ve_recibos())
          or (not public.app_documento_reservado(clave_externa)
              and (lower(split_part(carpeta, '/', 1)) not like 'recibo%'
-                  or empresa_id = any((select app_recibos_empresas()))))));
+                  or empresa_id = any((select app_recibos_empresas())::uuid[])))));
 
 -- Aylen: todas las empresas menos Tecnophos Rosario.
 update public.perfiles
