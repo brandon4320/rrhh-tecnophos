@@ -180,6 +180,7 @@ seteado = solo esa — ej. Soledad solo ve Tecnophos Rosario).
 > `modules/recibos/reservados.ts` y no firman; si la base no contesta, tampoco firman. Vale para
 > el original, el firmado, la copia firmada del Mensual (`clave_externa` `recibo-firmado:<id>`) y
 > todo lo que esté en la carpeta "Recibos de sueldos" del Mensual (también lo cargado a mano).
+> Borrar un recibo (o algo de la carpeta de recibos del Mensual) exige poder abrirlo (RLS de la 47).
 > Para que nadie "desreserve": la RLS no deja modificar ni borrar los recibos de un reservado ni
 > su copia del Mensual sin `ve_recibos`, y el trigger `trg_empleados_recibo_reservado` no deja
 > sacar la reserva, cambiar el mail o el CUIL (el link de firma va a ese mail y pide ese CUIL) ni

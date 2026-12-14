@@ -15,9 +15,9 @@ import { claveFirmado } from '@/modules/recibos/mensual'
  */
 
 /**
- * Sesión + rol de escritura, vía getSesion() (AGENTS.md §5). Desde la migración 45 cargar
- * recibos es de todo RRHH; borrar el de un empleado reservado, solo con ve_recibos (lo
- * decide la RLS: ver DELETE).
+ * Sesión + rol de escritura, vía getSesion() (AGENTS.md §5). Cargar recibos es de todo
+ * RRHH; borrar uno exige poder abrirlo (ve_recibos, o empresa en recibos_empresas y el
+ * empleado no reservado: lo decide la RLS de la migración 47, ver DELETE).
  */
 async function sesionEscritura() {
   return sesionApi(LEGAJO_ESCRITURA, 'No tenés permisos para cargar comprobantes.')
@@ -142,8 +142,8 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: `No se pudo eliminar el comprobante: ${error.message}` }, { status: 500 })
   }
   if (!recibo) {
-    // La RLS no deja borrar el recibo de un empleado reservado sin ve_recibos
-    // (migración 45), pero sí verlo: se dice por qué en vez de "no encontrado".
+    // La RLS no deja borrar un recibo que esta persona no puede abrir (migración 47),
+    // pero sí verlo: se dice por qué en vez de "no encontrado".
     const { data: visible } = await supabase.from('recibos_sueldo').select('id').eq('id', id).maybeSingle()
     if (visible) return NextResponse.json({ error: SIN_PERMISO_RESERVADO }, { status: 403 })
     return NextResponse.json({ error: 'Comprobante no encontrado' }, { status: 404 })

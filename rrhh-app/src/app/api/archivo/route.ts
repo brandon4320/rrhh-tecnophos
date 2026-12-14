@@ -50,9 +50,9 @@ export async function GET(request: NextRequest) {
     }
     if (!fila && !firmado) return NextResponse.json({ error: 'No autorizado' }, { status: 403 })
 
-    // Verla no alcanza para abrirla: el recibo de un administrativo se lista
-    // para todo RRHH pero el PDF solo lo abre quien tiene ve_recibos
-    // (migración 45). Si la base no contesta, no se firma.
+    // Verla no alcanza para abrirla: los recibos se listan para todo RRHH, pero el
+    // PDF solo lo abre quien puede (ve_recibos, recibos_empresas y la reserva:
+    // app_paths_bloqueados, migraciones 45-47). Si la base no contesta, no se firma.
     const sesion = await getSesion()
     try {
       if ((await pathsBloqueados(supabase, sesion?.veRecibos === true, [path])).has(path)) {

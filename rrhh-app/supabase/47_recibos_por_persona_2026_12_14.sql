@@ -20,13 +20,15 @@
 --     NULL = ninguna. Se escribe solo por SQL o con el cliente admin (perfiles es de solo
 --     lectura para los usuarios, migración 22). Una empresa nueva NO se suma sola: si Aylen
 --     tiene que abrirla, se agrega a su lista.
+--   · Borrar un recibo (o algo de la carpeta de recibos del Mensual) exige poder abrirlo.
 --   · app_paths_bloqueados(paths): de esos paths, los que la persona de la sesión NO puede
 --     abrir. Cuenta el recibo original, el firmado, la copia firmada del Mensual y también
 --     todo lo que esté en la carpeta "Recibos de sueldos" del Mensual (los cargados a mano).
 --
 -- Volver atrás (deja todo como después de la 46: todo RRHH abre operarios y supervisores):
 --   update public.perfiles set recibos_empresas = null;
---   y volver el código a llamar a app_paths_reservados (la función sigue existiendo).
+--   volver el código a llamar a app_paths_reservados (la función sigue existiendo) y
+--   recrear recibos_baja y documentos_mensuales_baja como en la 45 (sección 4).
 --   Para borrar lo nuevo: drop function public.app_paths_bloqueados(text[]);
 --   drop function public.app_recibos_empresas(); alter table public.perfiles drop column recibos_empresas;
 --
@@ -60,11 +62,11 @@ begin
   return query
     select r.path from recibos_sueldo r join empleados e on e.id = r.empleado_id
      where r.path = any(p_paths)
-       and (e.recibo_reservado or not (e.empresa_id = any(v_emp)))
+       and (e.recibo_reservado or not coalesce(e.empresa_id = any(v_emp), false))
     union
     select r.firmado_path from recibos_sueldo r join empleados e on e.id = r.empleado_id
      where r.firmado_path = any(p_paths)
-       and (e.recibo_reservado or not (e.empresa_id = any(v_emp)))
+       and (e.recibo_reservado or not coalesce(e.empresa_id = any(v_emp), false))
     union
     select d.path from documentos_mensuales d
       left join recibos_sueldo r on d.clave_externa = 'recibo-firmado:' || r.id::text
@@ -72,11 +74,29 @@ begin
      where d.path = any(p_paths)
        and (coalesce(e.recibo_reservado, false)
             or ((r.id is not null or lower(split_part(d.carpeta, '/', 1)) like 'recibo%')
-                and not (d.empresa_id = any(v_emp))));
+                and not coalesce(d.empresa_id = any(v_emp), false)));
 end
 $$;
 revoke execute on function public.app_paths_bloqueados(text[]) from public, anon;
 grant execute on function public.app_paths_bloqueados(text[]) to authenticated, service_role;
+-- (coalesce: una empresa desconocida = bloqueado; NULL = any(...) daría NULL y se colaría.)
+
+-- Borrar un recibo exige poder abrirlo (la pantalla solo ofrece Borrar en ese caso). Cargar
+-- y reemplazar sigue siendo de todo RRHH (policies de alta y cambio de la 45, sin tocar).
+drop policy if exists recibos_baja on public.recibos_sueldo;
+create policy recibos_baja on public.recibos_sueldo for delete to authenticated
+  using ((select app_es_rrhh()) and exists (select 1 from empleados e where e.id = recibos_sueldo.empleado_id
+    and ((select app_ve_todas_empresas()) or e.empresa_id = (select app_empresa_acceso()))
+    and ((select app_ve_recibos())
+         or (not e.recibo_reservado and e.empresa_id = any((select app_recibos_empresas()))))));
+
+drop policy if exists documentos_mensuales_baja on public.documentos_mensuales;
+create policy documentos_mensuales_baja on public.documentos_mensuales for delete to authenticated
+  using ((select app_es_rrhh()) and ((select app_ve_todas_empresas()) or empresa_id = (select app_empresa_acceso()))
+    and ((select app_ve_recibos())
+         or (not public.app_documento_reservado(clave_externa)
+             and (lower(split_part(carpeta, '/', 1)) not like 'recibo%'
+                  or empresa_id = any((select app_recibos_empresas()))))));
 
 -- Aylen: todas las empresas menos Tecnophos Rosario.
 update public.perfiles
