@@ -1,5 +1,5 @@
 // ============================================================
-// Recibos RESERVADOS (migración 45): los de administrativos, supervisores y
+// Recibos RESERVADOS (migraciones 45 y 46): los de administrativos y
 // sistemas (`empleados.recibo_reservado`). Todo RRHH los ve listados, los carga
 // y les manda el aviso; el PDF solo lo abre quien tiene `perfiles.ve_recibos`
 // (Brandon y Mariano).
