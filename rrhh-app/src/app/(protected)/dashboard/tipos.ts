@@ -64,7 +64,7 @@ export interface SistemaInicio {
   key: string
   nombre: string
   icono: string
-  links: { icono: 'contenedor' | 'escoba' | 'bicho' | 'checklist' | 'cuadros' | 'mapa' | 'apreton'; label: string; href: string; externo: boolean }[]
+  links: { icono: 'contenedor' | 'escoba' | 'tablero' | 'bicho' | 'checklist' | 'cuadros' | 'mapa' | 'apreton'; label: string; href: string; externo: boolean }[]
 }
 
 export interface DatosInicio {
