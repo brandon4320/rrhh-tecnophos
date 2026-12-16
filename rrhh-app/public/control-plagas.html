@@ -388,6 +388,44 @@
     padding: 9px 12px; font: inherit; font-size: 15px; border: 1.5px solid var(--line); border-radius: 10px;
     background: var(--surface); color: var(--ink); max-width: 100%;
   }
+  /* desplegables con el diseño de la app (con mouse; en pantallas táctiles queda el nativo) */
+  .dd { position: relative; display: inline-block; max-width: 100%; vertical-align: middle; }
+  .dd.full { display: block; width: 100%; }
+  .dd > select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+  .dd-btn {
+    position: relative; display: block; width: 100%; min-height: 44px; padding: 10px 40px 10px 14px; text-align: left;
+    font: inherit; font-size: 15px; font-weight: 550; color: var(--ink); background: var(--surface);
+    border: 1.5px solid var(--line); border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .dd-btn::after {
+    content: ''; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+    border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: rotate(45deg); transition: transform .15s;
+  }
+  .dd-btn:hover { border-color: var(--ink-3); }
+  .dd-btn:focus-visible, .dd-btn[aria-expanded="true"] { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .dd-btn[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: -2px; }
+  .dd-btn:disabled { opacity: .55; cursor: default; }
+  .dd-lista {
+    position: fixed; z-index: 85; width: max-content; min-width: 200px; max-height: 340px; overflow-y: auto; padding: 6px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 14px 34px rgba(20, 32, 27, .16), 0 2px 6px rgba(20, 32, 27, .08); overscroll-behavior: contain;
+  }
+  .dd-op { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 12px 8px 10px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+  .dd-op span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dd-op .ck { flex: none; width: 18px; height: 18px; color: var(--accent); visibility: hidden; }
+  .dd-op[aria-selected="true"] { color: var(--accent); font-weight: 650; }
+  .dd-op[aria-selected="true"] .ck { visibility: visible; }
+  .dd-op.act { background: var(--surface-2); }
+  .dd-op[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
+  .dd-sep { height: 1px; margin: 5px 8px; background: var(--line); }
+  @media (prefers-reduced-motion: no-preference) {
+    .dd-lista { animation: ddEntra .13s ease-out; }
+    @keyframes ddEntra { from { opacity: 0; transform: translateY(-4px); } }
+  }
+  @media (prefers-color-scheme: dark) {
+    body.modo-oficina .dd-lista { box-shadow: 0 14px 34px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3); }
+  }
   .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); flex-wrap: wrap; }
   .seg button { padding: 8px 13px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
   .seg button + button { border-left: 1px solid var(--line); }
@@ -6888,6 +6926,167 @@ function botonRecorridoOperario() {
     + (fuera ? `<p class="lead" style="font-size:14px; margin:4px 0 0">El mapa muestra las primeras 10 paradas; las últimas ${fuera} abrilas desde cada tarea.</p>` : '');
 }
 
+/* ============ desplegables con el diseño de la app ============ */
+// El <select> sigue siendo el que manda (valor, onchange, formularios): se esconde y un
+// botón con una lista propia lo maneja. Solo con mouse; en el celular y el iPad el
+// selector nativo es más cómodo.
+const SELECTS_DISENO = '.of-sel, .tf select, #ubVel, #tabMes, #nuevoSectorPlanta';
+const conMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
+let dd = null;   // el abierto: { sel, btn, lista, act }
+let ddN = 0;
+const ICONO_CK = '<svg class="ck" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function mejorarSelect(sel) {
+  if (sel.dataset.dd || !sel.parentNode) return;
+  sel.dataset.dd = '1';
+  const caja = document.createElement('span');
+  caja.className = 'dd' + (sel.closest('.tf') || sel.style.width === '100%' ? ' full' : '');
+  sel.parentNode.insertBefore(caja, sel);
+  caja.appendChild(sel);
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'dd-btn';
+  btn.setAttribute('role', 'combobox');
+  btn.setAttribute('aria-haspopup', 'listbox');
+  btn.setAttribute('aria-expanded', 'false');
+  caja.appendChild(btn);
+  sel.tabIndex = -1;
+  sel.setAttribute('aria-hidden', 'true');
+  const lab = sel.id ? document.querySelector(`label[for="${sel.id}"]`) : null;
+  const etiqueta = sel.getAttribute('aria-label') || (lab ? lab.textContent.trim() : '');
+  if (sel.id) {
+    btn.id = sel.id + 'Btn';
+    // una <label for="..."> enfoca el botón, no el select escondido
+    document.querySelectorAll(`label[for="${sel.id}"]`).forEach(l => { l.htmlFor = btn.id; });
+  }
+  const pintar = () => {
+    const o = sel.options[sel.selectedIndex];
+    btn.textContent = o ? o.textContent : '';
+    btn.disabled = sel.disabled;
+    btn.setAttribute('aria-label', (etiqueta ? etiqueta + ': ' : '') + btn.textContent);
+  };
+  sel._ddPintar = pintar;
+  pintar();
+  sel.addEventListener('change', pintar);
+  new MutationObserver(pintar).observe(sel, { childList: true, subtree: true, attributes: true, characterData: true });
+  btn.addEventListener('click', () => { if (dd && dd.sel === sel) cerrarDesplegable(); else abrirDesplegable(sel, btn); });
+  btn.addEventListener('keydown', e => teclaDesplegable(e, sel, btn));
+}
+
+function abrirDesplegable(sel, btn) {
+  cerrarDesplegable();
+  if (sel._ddPintar) sel._ddPintar();
+  const lista = document.createElement('div');
+  lista.className = 'dd-lista';
+  lista.id = 'ddLista' + (++ddN);
+  lista.setAttribute('role', 'listbox');
+  const nombre = (btn.getAttribute('aria-label') || '').split(':')[0];
+  if (nombre) lista.setAttribute('aria-label', nombre);
+  const ops = [...sel.options];
+  lista.innerHTML = ops.map((o, i) =>
+    `<div class="dd-op" role="option" id="${lista.id}-${i}" data-i="${i}" aria-selected="${o.selected}"${o.disabled ? ' aria-disabled="true"' : ''}>${ICONO_CK}<span>${esc(o.textContent)}</span></div>`
+    // una raya después de "Todos los..." / "Todas las..." (la opción vacía de los filtros)
+    + (i === 0 && o.value === '' && ops.length > 2 && sel.classList.contains('of-sel') ? '<div class="dd-sep" role="presentation"></div>' : '')
+  ).join('');
+  document.body.appendChild(lista);
+  dd = { sel, btn, lista, act: Math.max(0, sel.selectedIndex) };
+  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-controls', lista.id);
+  ubicarDesplegable();
+  marcarActiva(dd.act, true);
+  lista.addEventListener('mousedown', e => e.preventDefault());   // el foco queda en el botón
+  lista.addEventListener('click', e => {
+    const op = e.target.closest('.dd-op');
+    if (op && op.getAttribute('aria-disabled') !== 'true') elegirOpcion(Number(op.dataset.i));
+  });
+  lista.addEventListener('mousemove', e => {
+    const op = e.target.closest('.dd-op');
+    if (op && dd && Number(op.dataset.i) !== dd.act) marcarActiva(Number(op.dataset.i), false);
+  });
+}
+function ubicarDesplegable() {
+  if (!dd) return;
+  const r = dd.btn.getBoundingClientRect(), l = dd.lista;
+  // tan ancha como el texto más largo, nunca más angosta que el botón
+  l.style.minWidth = Math.max(r.width, 200) + 'px';
+  l.style.maxWidth = Math.min(420, window.innerWidth - 16) + 'px';
+  const ancho = l.offsetWidth;
+  l.style.left = Math.max(8, Math.min(r.left, window.innerWidth - ancho - 8)) + 'px';
+  const abajo = window.innerHeight - r.bottom - 12, arriba = r.top - 12;
+  const alto = Math.min(l.scrollHeight, 340);
+  if (abajo < alto && arriba > abajo) {
+    const h = Math.min(alto, arriba);
+    l.style.maxHeight = h + 'px';
+    l.style.top = Math.max(8, r.top - 6 - h) + 'px';
+  } else {
+    l.style.maxHeight = Math.min(340, Math.max(120, abajo)) + 'px';
+    l.style.top = (r.bottom + 6) + 'px';
+  }
+}
+function marcarActiva(i, centrar) {
+  if (!dd) return;
+  const ops = dd.lista.querySelectorAll('.dd-op');
+  if (!ops[i]) return;
+  ops.forEach(o => o.classList.remove('act'));
+  ops[i].classList.add('act');
+  dd.act = i;
+  dd.btn.setAttribute('aria-activedescendant', ops[i].id);
+  if (centrar) ops[i].scrollIntoView({ block: 'nearest' });
+}
+function elegirOpcion(i) {
+  if (!dd) return;
+  const { sel, btn } = dd;
+  cerrarDesplegable();
+  btn.focus();
+  if (sel.selectedIndex === i) return;
+  sel.selectedIndex = i;
+  sel.dispatchEvent(new Event('input', { bubbles: true }));
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function cerrarDesplegable() {
+  if (!dd) return;
+  dd.lista.remove();
+  dd.btn.setAttribute('aria-expanded', 'false');
+  dd.btn.removeAttribute('aria-activedescendant');
+  dd.btn.removeAttribute('aria-controls');
+  dd = null;
+}
+function teclaDesplegable(e, sel, btn) {
+  const abierto = dd && dd.sel === sel;
+  const habil = i => !!sel.options[i] && !sel.options[i].disabled;
+  const mover = (desde, paso) => { let i = desde + paso; while (sel.options[i] && !habil(i)) i += paso; return habil(i) ? i : desde; };
+  if (!abierto) {
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' ', 'F4'].includes(e.key)) { e.preventDefault(); abrirDesplegable(sel, btn); }
+    return;
+  }
+  const n = sel.options.length;
+  if (e.key === 'ArrowDown') { e.preventDefault(); marcarActiva(mover(dd.act, 1), true); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); marcarActiva(mover(dd.act, -1), true); }
+  else if (e.key === 'Home') { e.preventDefault(); marcarActiva(mover(-1, 1), true); }
+  else if (e.key === 'End') { e.preventDefault(); marcarActiva(mover(n, -1), true); }
+  else if (e.key === 'PageDown') { e.preventDefault(); marcarActiva(Math.min(n - 1, dd.act + 8), true); }
+  else if (e.key === 'PageUp') { e.preventDefault(); marcarActiva(Math.max(0, dd.act - 8), true); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (habil(dd.act)) elegirOpcion(dd.act); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrarDesplegable(); }
+  else if (e.key === 'Tab') { cerrarDesplegable(); }
+  else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    // escribir una letra salta a la próxima opción que empieza con esa letra
+    const letra = e.key.toLowerCase();
+    const norm = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    for (let k = 1; k <= n; k++) {
+      const i = (dd.act + k) % n;
+      if (habil(i) && norm(sel.options[i].textContent.trim()).startsWith(letra)) { marcarActiva(i, true); break; }
+    }
+  }
+}
+function mejorarSelectsEn(raiz) {
+  if (!conMouse.matches || !raiz.querySelectorAll) return;
+  if (raiz.matches && raiz.matches(SELECTS_DISENO)) mejorarSelect(raiz);
+  raiz.querySelectorAll(SELECTS_DISENO).forEach(mejorarSelect);
+}
+document.addEventListener('mousedown', e => { if (dd && !dd.lista.contains(e.target) && !dd.btn.contains(e.target)) cerrarDesplegable(); }, true);
+window.addEventListener('resize', cerrarDesplegable);
+document.addEventListener('scroll', e => { if (dd && !dd.lista.contains(e.target)) cerrarDesplegable(); }, true);
+
 /* ============ arranque ============ */
 cargar();
 document.addEventListener('DOMContentLoaded', () => {
@@ -6926,6 +7125,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('tfVeil').classList.contains('on') && !$('modalVeil').classList.contains('on')) cerrarFormTarea();
     else if ($('mtVeil').classList.contains('on')) cerrarMtSheet();
   });
+  // desplegables con diseño: los que ya están y los que se dibujan después
+  mejorarSelectsEn(document.body);
+  new MutationObserver(cambios => cambios.forEach(c => c.addedNodes.forEach(n => { if (n.nodeType === 1) mejorarSelectsEn(n); })))
+    .observe(document.body, { childList: true, subtree: true });
   // el link del portal decide por dónde se entra: #panel (supervisores) u #operario;
   // sin nada en el link, lo que eligió este equipo
   const entrada = location.hash.replace('#', '');
