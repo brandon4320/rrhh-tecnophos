@@ -5735,7 +5735,7 @@ function refrescarAgendaVistas() {
 
 /* ============ panel de oficina ============ */
 let oficinaActiva = false;
-let ofi = { vista: 'calendario', periodo: 'semana', operario: '', planta: '', estado: '', busca: '', semana: null };
+let ofi = { vista: 'calendario', periodo: 'semana', operario: '', empresa: '', estado: '', busca: '', semana: null };
 
 function abrirOficina() {
   pedirPin(() => {
@@ -5773,8 +5773,11 @@ function rangoPeriodo() {
 }
 function pasaFiltros(t) {
   return (!ofi.operario || (ofi.operario === '—' ? !t.operario : t.operario === ofi.operario))
-    && (!ofi.planta || t.plantaId === ofi.planta || (!t.plantaId && (DB.plantas.find(p => p.id === ofi.planta) || {}).nombre === t.plantaNombre));
+    && deLaEmpresaFiltrada(t);
 }
+// Filtro por empresa (ADC o Tecnophos): sale de la planta de la tarea.
+const EMPRESAS_FILTRO = [{ k: 'ADC SRL', n: 'ADC' }, { k: 'TECNOPHOS', n: 'Tecnophos' }];
+function deLaEmpresaFiltrada(t) { return !ofi.empresa || empresaDe(t) === ofi.empresa; }
 function tareasDelPeriodo() {
   const [a, b] = rangoPeriodo();
   return tareasVivas().filter(t => t.fecha >= a && t.fecha <= b && pasaFiltros(t));
@@ -5808,10 +5811,10 @@ function renderFiltrosOficina() {
     <option value="">Todos los operarios</option>
     ${DB.operarios.map(n => `<option value="${esc(n)}" ${ofi.operario === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
     <option value="—" ${ofi.operario === '—' ? 'selected' : ''}>Sin asignar</option></select>`;
-  h += `<select class="of-sel" aria-label="Planta" onchange="ofiFiltro('planta', this.value)">
-    <option value="">Todas las plantas</option>
-    ${DB.plantas.map(p => `<option value="${esc(p.id)}" ${ofi.planta === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>`;
-  if (ofi.operario || ofi.planta) h += `<button class="mini-btn" onclick="ofi.operario='';ofi.planta='';renderOficina()">Limpiar filtros</button>`;
+  h += `<select class="of-sel" aria-label="Empresa" onchange="ofiFiltro('empresa', this.value)">
+    <option value="">Todas las empresas</option>
+    ${EMPRESAS_FILTRO.map(e => `<option value="${esc(e.k)}" ${ofi.empresa === e.k ? 'selected' : ''}>${esc(e.n)}</option>`).join('')}</select>`;
+  if (ofi.operario || ofi.empresa) h += `<button class="mini-btn" onclick="ofi.operario='';ofi.empresa='';renderOficina()">Limpiar filtros</button>`;
   $('ofFiltros').innerHTML = h;
 }
 function renderAvisosOficina() {
@@ -5970,7 +5973,8 @@ let tfEstadoInicial = null;
 function abrirFormTarea(id, pre) {
   const base = id ? DB.agenda.find(x => x.id === id) : null;
   if (id && !base) return;
-  const ultimaPlanta = ofi.planta || ((DB.plantas[0] || {}).id || '');
+  // con el filtro de empresa puesto, la tarea nueva arranca en una planta de esa empresa
+  const ultimaPlanta = ((ofi.empresa && DB.plantas.find(p => empresaDe({ plantaNombre: p.nombre, plantaId: p.id }) === ofi.empresa)) || DB.plantas[0] || {}).id || '';
   tfEstadoInicial = base ? base.estado : null;
   tfActual = base ? JSON.parse(JSON.stringify(base)) : Object.assign({
     id: null, plantaId: ultimaPlanta, tipo: 'desrat', fecha: diaISO(), hora: '', duracion: 60,
@@ -6424,7 +6428,7 @@ let rut = { fecha: null, estrategia: 'parejo', ops: null, atrasadas: true, exclu
 function tareasParaRutas() {
   const f = rut.fecha;
   return tareasVivas().filter(t => abierta(t) && (t.fecha === f || (rut.atrasadas && t.fecha < f && t.fecha < diaISO())))
-    .filter(t => !ofi.planta || t.plantaId === ofi.planta).sort(ordenTareas);
+    .filter(deLaEmpresaFiltrada).sort(ordenTareas);
 }
 function renderOfiRutas(el) {
   if (!rut.fecha) rut.fecha = diaISO();
