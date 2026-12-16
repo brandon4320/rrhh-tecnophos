@@ -259,6 +259,7 @@
   .tab-filtros .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .tab-filtros .rot { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
   .demo-banner { display: flex; gap: 10px; align-items: center; background: var(--ocu-soft); border: 1px solid var(--ocu); color: var(--ocu); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+  .demo-banner[hidden] { display: none; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
   .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
   .kpi .v { font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -961,6 +962,7 @@
       <h1>Tablero</h1>
     </div>
     <div class="tab-filtros">
+      <div class="fila"><span class="rot">Empresa</span><span class="chips" id="tabEmpresas" style="gap:8px"></span></div>
       <div class="fila"><span class="rot">Planta</span><span class="chips" id="tabPlantas" style="gap:8px"></span></div>
       <div class="fila"><span class="rot">Período</span><span class="chips" id="tabSemanas" style="gap:8px">
         <button class="chip sm" data-s="4" onclick="tableroSemanas(this)">4 semanas</button>
@@ -5373,9 +5375,21 @@ function vizCard(titulo, sub, cuerpo) {
 }
 
 function renderTablero(soloRender) {
-  // filtros
+  // filtros: la empresa es la misma que se elige en el panel de oficina
+  const ec = $('tabEmpresas'); ec.innerHTML = '';
+  [{ k: '', n: 'Todas' }].concat(EMPRESAS_FILTRO).forEach(e => {
+    const b = document.createElement('button');
+    b.className = 'chip sm' + (ofi.empresa === e.k ? ' on' : '');
+    b.setAttribute('aria-pressed', ofi.empresa === e.k);
+    b.textContent = e.n;
+    b.onclick = () => { ofi.empresa = e.k; renderTablero(); };
+    ec.appendChild(b);
+  });
+  const visibles = DB.plantas.filter(p => !ofi.empresa || empresaDePlanta(p) === ofi.empresa);
+  if (!visibles.some(p => p.id === tablero.plantaId))
+    tablero.plantaId = (visibles.find(p => planoDePlanta(p.nombre)) || visibles[0] || {}).id || null;
   const pc = $('tabPlantas'); pc.innerHTML = '';
-  DB.plantas.forEach(p => {
+  visibles.forEach(p => {
     const b = document.createElement('button');
     b.className = 'chip sm' + (p.id === tablero.plantaId ? ' on' : '');
     b.textContent = p.nombre;
@@ -5777,6 +5791,7 @@ function pasaFiltros(t) {
 }
 // Filtro por empresa (ADC o Tecnophos): sale de la planta de la tarea.
 const EMPRESAS_FILTRO = [{ k: 'ADC SRL', n: 'ADC' }, { k: 'TECNOPHOS', n: 'Tecnophos' }];
+const empresaDePlanta = p => empresaDe({ plantaNombre: p.nombre, plantaId: p.id });
 function deLaEmpresaFiltrada(t) { return !ofi.empresa || empresaDe(t) === ofi.empresa; }
 function tareasDelPeriodo() {
   const [a, b] = rangoPeriodo();
@@ -5974,7 +5989,7 @@ function abrirFormTarea(id, pre) {
   const base = id ? DB.agenda.find(x => x.id === id) : null;
   if (id && !base) return;
   // con el filtro de empresa puesto, la tarea nueva arranca en una planta de esa empresa
-  const ultimaPlanta = ((ofi.empresa && DB.plantas.find(p => empresaDe({ plantaNombre: p.nombre, plantaId: p.id }) === ofi.empresa)) || DB.plantas[0] || {}).id || '';
+  const ultimaPlanta = ((ofi.empresa && DB.plantas.find(p => empresaDePlanta(p) === ofi.empresa)) || DB.plantas[0] || {}).id || '';
   tfEstadoInicial = base ? base.estado : null;
   tfActual = base ? JSON.parse(JSON.stringify(base)) : Object.assign({
     id: null, plantaId: ultimaPlanta, tipo: 'desrat', fecha: diaISO(), hora: '', duracion: 60,
