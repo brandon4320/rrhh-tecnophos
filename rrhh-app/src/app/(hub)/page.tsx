@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { LogOut, IdCard, ClipboardList, BriefcaseBusiness, ChevronRight, LayoutDashboard, Bug, ExternalLink, Container, Boxes, ListChecks, SprayCan } from 'lucide-react'
+import { LogOut, IdCard, ClipboardList, BriefcaseBusiness, ChevronRight, LayoutDashboard, Bug, ExternalLink, Container, Boxes, ListChecks, SprayCan, BarChart3 } from 'lucide-react'
 import { requireSesion } from '@/lib/auth/session'
 import { modulosPara } from '@/config/modules'
 import { puedeVerArcor } from '@/modules/arcor/acceso'
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 import {
-  CHECKLIST_MAQUINARIA_URL, CRM_URL, MARCAS, SERVIWHITE_ERP_URL, SERVIWHITE_LIMPIEZA_URL, UNIPAR_APP_URL,
+  CHECKLIST_MAQUINARIA_URL, CONTROL_PLAGAS_URL, CRM_URL, MARCAS, PANEL_PLAGAS_URL, SERVIWHITE_ERP_URL, SERVIWHITE_LIMPIEZA_URL, UNIPAR_APP_URL,
 } from '@/config/sistemas'
 
 interface EmpresaRow {
@@ -139,12 +139,20 @@ export default async function HubPage() {
                     </a>
                   )}
 
-                  {/* App de control de plagas: página estática autocontenida en public/
-                      (los datos viven en el dispositivo del operario, no usa Supabase). */}
+                  {/* Control de plagas: una página estática en public/ con dos entradas
+                      (panel de oficina para supervisores y app de los operarios). */}
                   {marca.key === 'adc' && (
-                    <a href="/control-plagas.html" target="_blank" rel="noopener noreferrer" className={filaCls}>
+                    <a href={PANEL_PLAGAS_URL} target="_blank" rel="noopener noreferrer" className={filaCls}>
+                      <BarChart3 className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">Panel de control de plagas</span>
+                      <ExternalLink className="size-4 shrink-0 text-muted-foreground/50" strokeWidth={1.75} />
+                    </a>
+                  )}
+
+                  {marca.key === 'adc' && (
+                    <a href={CONTROL_PLAGAS_URL} target="_blank" rel="noopener noreferrer" className={filaCls}>
                       <Bug className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">Control de Plagas</span>
+                      <span className="min-w-0 flex-1 truncate">Control de Plagas - operarios</span>
                       <ExternalLink className="size-4 shrink-0 text-muted-foreground/50" strokeWidth={1.75} />
                     </a>
                   )}

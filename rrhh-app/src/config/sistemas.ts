@@ -21,9 +21,12 @@ export const CRM_URL = 'https://crm.tecnophos.com.ar/'
 // Recorrido de limpieza de baños: vive en el ERP de Serviwhite (arma el recorrido
 // y el link del encargado). Se pide con el mismo login del ERP.
 export const SERVIWHITE_LIMPIEZA_URL = 'https://gestion.serviwhite.com/limpieza'
-// App de control de plagas: página estática autocontenida en public/
-// (los datos viven en el dispositivo del operario, no usa Supabase).
-export const CONTROL_PLAGAS_URL = '/control-plagas.html'
+// Control de plagas: una sola página estática en public/ (los datos van a una planilla de
+// Google vía Apps Script, no usa Supabase). Tiene dos entradas: el panel de oficina para
+// supervisores (tareas, calendario, rutas; pide su propio PIN de administrador) y la app
+// que usan los operarios en la planta. El `#` le dice a la página por cuál abrir.
+export const PANEL_PLAGAS_URL = '/control-plagas.html#panel'
+export const CONTROL_PLAGAS_URL = '/control-plagas.html#operario'
 
 // Marcas del grupo: agrupan las empresas (sedes) por prefijo de slug
 export const MARCAS = [

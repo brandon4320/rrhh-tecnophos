@@ -332,6 +332,278 @@
   .pl-obs b { display: block; margin-bottom: 4px; }
   .pl-firmas { display: flex; justify-content: space-around; margin-top: 46px; }
   .pl-firmas div { border-top: 1px solid #000; padding: 4px 30px 0; font-size: 11px; }
+  /* ============ panel de oficina ============ */
+  :root {
+    /* estados de tarea (orden fijo, validado para daltonismo: finalizada, en curso, pendiente, cancelada) */
+    --st-fin: #2E8A55; --st-cur: #2F6DB5; --st-pen: #C98512; --st-can: #8A6FB8;
+  }
+  @media (prefers-color-scheme: dark) {
+    body.modo-oficina {
+      --bg: #111715; --surface: #19211E; --surface-2: #222C28;
+      --ink: #E4EBE7; --ink-2: #A8B4AE; --ink-3: #7D8983; --line: #2E3934;
+      --accent: #45AE8C; --accent-ink: #0C1A14; --accent-soft: #1B3A30;
+      --ok: #47AD74; --ok-soft: #183226; --warn: #D29A3A; --warn-soft: #382C16;
+      --bad: #E2695E; --bad-soft: #3B1F1C; --ocu: #5B9BE6; --ocu-soft: #1A2A3E;
+      --st-fin: #47AD74; --st-cur: #5B9BE6; --st-pen: #C98A2A; --st-can: #957BC9;
+      --shadow: 0 1px 2px rgba(0,0,0,.3);
+      color-scheme: dark;
+    }
+    body.modo-oficina .brand-logo { background: #fff; border-radius: 6px; padding: 2px; }
+  }
+  body.modo-oficina .wrap { max-width: 1320px; }
+  body.modo-oficina .topbar .who { display: none !important; }
+  .of-volver { margin-left: auto; padding: 8px 14px; border-radius: 10px; border: 1.5px solid var(--accent); color: var(--accent); font-weight: 650; font-size: 14.5px; }
+  .of-volver[hidden] { display: none; }
+  .of-volver:not([hidden]) + .who { margin-left: 12px; }
+  /* en el celular, con el botón de volver al panel, el título se achica para que entre el nombre */
+  @media (max-width: 480px) {
+    .topbar:has(.of-volver:not([hidden])) .brand, .topbar:has(.of-volver:not([hidden])) .brand-sep { display: none; }
+    .of-volver { padding: 6px 10px; font-size: 13.5px; white-space: nowrap; }
+  }
+
+  .of { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 30px; padding-top: 22px; }
+  .of-nav { position: sticky; top: 84px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+  .of-nav-tit { font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); margin: 16px 10px 6px; }
+  .of-nav-tit:first-child { margin-top: 4px; }
+  .of-nav .it { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; font-weight: 600; font-size: 15px; color: var(--ink-2); text-align: left; }
+  .of-nav .it:hover { background: var(--surface-2); color: var(--ink); }
+  .of-nav .it.on { background: var(--accent-soft); color: var(--accent); }
+  .of-nav .it .ic { width: 20px; text-align: center; flex: none; }
+  .of-nav-pie { margin-top: 18px; padding: 12px 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--ink-3); }
+  .of-nav-pie label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0; cursor: pointer; }
+  .of-nav-pie input { margin-top: 3px; accent-color: var(--accent); }
+  .of-nav-pie .salir { text-align: left; color: var(--ink-2); font-weight: 600; font-size: 13.5px; }
+  @media (max-width: 900px) {
+    .of { grid-template-columns: 1fr; gap: 6px; padding-top: 12px; }
+    .of-nav { position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 6px; }
+    .of-nav-tit, .of-nav-pie { display: none; }
+    .of-nav .it { white-space: nowrap; border: 1px solid var(--line); background: var(--surface); flex: none; }
+  }
+
+  .of-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; padding-bottom: 14px; }
+  .of-head h1 { font-size: 27px; line-height: 1.15; }
+  .of-head .primary { width: auto; min-height: 46px; padding: 10px 18px; font-size: 16px; }
+  .of-filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 0 0 16px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .of-sel, .tf select, .tf input[type="time"] {
+    padding: 9px 12px; font: inherit; font-size: 15px; border: 1.5px solid var(--line); border-radius: 10px;
+    background: var(--surface); color: var(--ink); max-width: 100%;
+  }
+  .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); flex-wrap: wrap; }
+  .seg button { padding: 8px 13px; font-size: 14.5px; font-weight: 600; color: var(--ink-2); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+  .seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .of-aviso { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-radius: 12px; padding: 10px 14px; font-size: 14.5px; margin-bottom: 16px; background: var(--surface-2); color: var(--ink-2); }
+  .of-aviso.ej { background: var(--ocu-soft); color: var(--ocu); }
+  .of-aviso.mal { background: var(--bad-soft); color: var(--bad); }
+  .of-aviso .mini-btn { margin-left: auto; }
+  .of-aviso > span:nth-child(2) { flex: 1 1 220px; }
+
+  .of-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .of-kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; text-align: left; }
+  button.of-kpi:hover { border-color: var(--ink-3); }
+  .of-kpi .l { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
+  .of-kpi .l i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .of-kpi .v { font-size: 31px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 4px; }
+  .of-kpi .s { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .of-kpi .m { height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 10px; overflow: hidden; }
+  .of-kpi .m b { display: block; height: 100%; border-radius: 3px; }
+
+  .of-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .of-grid .ancho { grid-column: 1 / -1; }
+  @media (max-width: 1050px) { .of-grid { grid-template-columns: 1fr; } }
+  .of-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
+  .of-card h3 { font-size: 16.5px; font-weight: 700; }
+  .of-card .sub { font-size: 13.5px; color: var(--ink-2); margin-top: 2px; }
+  .of-card .cuerpo { margin-top: 14px; }
+  .of-vacio { color: var(--ink-3); font-size: 14.5px; padding: 6px 0; }
+
+  /* barras apiladas por estado */
+  .sbar { display: flex; gap: 2px; height: 12px; min-width: 0; }
+  .sbar > span { height: 100%; min-width: 3px; }
+  .sbar > span:first-child { border-radius: 4px 0 0 4px; }
+  .sbar > span:last-child { border-radius: 0 4px 4px 0; }
+  .sbar > span:only-child { border-radius: 4px; }
+  .sbar.grande { height: 22px; }
+  .sbar-fondo { background: var(--surface-2); border-radius: 4px; min-width: 0; }
+  .of-ley { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13.5px; color: var(--ink-2); }
+  .of-ley span { display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+  .of-ley i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .of-ley b { color: var(--ink); }
+  .of-filas .fila { display: grid; grid-template-columns: minmax(90px, 190px) minmax(0, 1fr) 96px; gap: 12px; align-items: center; padding: 6px 0; }
+  @media (max-width: 560px) { .of-filas .fila { grid-template-columns: minmax(64px, 104px) minmax(0, 1fr) 62px; gap: 8px; } }
+  .of-filas .nom { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .of-filas .val { font-size: 13.5px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+  .of-filas .val b { color: var(--ink); }
+  .hbar { height: 12px; border-radius: 0 4px 4px 0; background: var(--accent); min-width: 3px; }
+  .cols { display: flex; align-items: flex-end; gap: 4px; height: 170px; border-bottom: 1px solid var(--ink-3); padding-top: 18px; }
+  .cols .col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; position: relative; }
+  .cols .col > span { width: 100%; max-width: 46px; align-self: center; }
+  .cols .col > span:last-of-type { border-radius: 4px 4px 0 0; }
+  .cols .col .n { position: absolute; left: 0; right: 0; text-align: center; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cols-x { display: flex; gap: 4px; margin-top: 6px; }
+  .cols-x span { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--ink-3); overflow: hidden; white-space: nowrap; }
+  .cols-x span.hoy { color: var(--accent); font-weight: 700; }
+  #ofTip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; z-index: 95; display: none; max-width: 260px; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+
+  /* estado y prioridad */
+  .stp { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; padding: 3px 10px 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink); white-space: nowrap; }
+  .stp i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .stp.atr { background: var(--bad-soft); color: var(--bad); }
+  .prio { font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  .prio.alta { color: var(--bad); font-weight: 750; }
+  .prio.baja { color: var(--ink-3); }
+
+  /* listado de tareas */
+  .tl-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .tl-barra input[type="search"] { flex: 1 1 220px; padding: 9px 12px; font: inherit; font-size: 15px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+  .tl { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .tl-dia { padding: 10px 16px; font-size: 13px; font-weight: 700; color: var(--ink-2); background: var(--surface-2); display: flex; justify-content: space-between; gap: 10px; }
+  .tl-dia.hoy { color: var(--accent); }
+  .tl-row .stw { min-width: 0; }
+  .tl-row .stp { white-space: normal; line-height: 1.25; }
+  .tl-row { display: grid; grid-template-columns: 54px minmax(0, 1.7fr) minmax(0, 1.1fr) minmax(0, .9fr) 74px 150px; gap: 12px; align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); width: 100%; text-align: left; font-size: 14.5px; }
+  .tl-row:hover { background: var(--surface-2); }
+  .tl-row .hr { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 13.5px; }
+  .tl-row .pl { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-row .ub { display: block; font-weight: 400; font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-row .tp, .tl-row .op { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+  .tl-row .op.sin { color: var(--ink-3); font-style: italic; }
+  .tl-cab { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); border-top: none; }
+  .tl-cab:hover { background: none; }
+  @media (max-width: 760px) {
+    .tl-cab { display: none; }
+    .tl-row { grid-template-columns: 46px minmax(0, 1fr) auto; row-gap: 2px; }
+    .tl-row .tp, .tl-row .op, .tl-row .prio { grid-column: 2; font-size: 13px; }
+    .tl-row .stw { grid-column: 3; grid-row: 1; }
+  }
+
+  /* calendario */
+  .cal-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .cal-nav .mini-btn { min-width: 42px; }
+  .cal-nav h2 { font-size: 17px; margin-left: 6px; }
+  .cal { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .cal-grid { display: grid; grid-template-columns: 160px repeat(5, minmax(128px, 1fr)) repeat(2, minmax(78px, .5fr)); min-width: 1000px; }
+  .cal-h { padding: 10px 10px 8px; font-size: 13px; font-weight: 700; color: var(--ink-2); border-left: 1px solid var(--line); }
+  .cal-h:first-child { border-left: none; }
+  .cal-h.hoy { color: var(--accent); }
+  .cal-h small { display: block; font-weight: 500; color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cal-op { padding: 10px 12px; border-top: 1px solid var(--line); min-width: 0; }
+  .cal-op b { display: block; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-op small { display: block; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .cal-op .m { height: 5px; border-radius: 3px; background: var(--surface-2); margin-top: 7px; overflow: hidden; }
+  .cal-op .m b { height: 100%; border-radius: 3px; background: var(--accent); }
+  .cal-op .m b.alta { background: var(--warn); }
+  .cal-cel { border-top: 1px solid var(--line); border-left: 1px solid var(--line); padding: 6px; min-height: 96px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .cal-cel.finde { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+  .cal-cel.drop { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -3px; }
+  .cal-tk { text-align: left; font-size: 12.5px; line-height: 1.3; padding: 5px 7px 5px 8px; border-radius: 8px; background: var(--surface-2); border-left: 4px solid var(--stc); cursor: grab; color: var(--ink); }
+  .cal-tk b { display: block; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-tk span { display: block; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-tk.cerrada { opacity: .62; }
+  .cal-tk.alta b::before { content: '▲ '; color: var(--bad); }
+  .cal-pie { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .cal-add { font-size: 12.5px; color: var(--ink-3); padding: 2px 6px; border-radius: 6px; font-weight: 600; }
+  .cal-add:hover { background: var(--surface-2); color: var(--accent); }
+  .cal-carga { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .cal-carga.alta { color: var(--warn); font-weight: 700; }
+
+  /* formulario de tarea */
+  .tf-veil { z-index: 55; align-items: flex-start; overflow-y: auto; }
+  .tf { max-width: 700px; margin: 3vh auto; }
+  .tf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .tf-grid .full { grid-column: 1 / -1; }
+  .tf-grid label { font-size: 14px; color: var(--ink-2); }
+  .tf select { width: 100%; }
+  .tf input[type="time"] { width: 100%; padding: 13px; border-radius: 12px; }
+  .tf .chips { gap: 8px; }
+  .tf .chip { padding: 7px 12px; font-size: 14px; }
+  .tf-acc { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .tf-acc .primary, .tf-acc .ghost { width: auto; flex: 1 1 160px; }
+  .tf-hist { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+  .tf-hist h3 { font-size: 14px; color: var(--ink); margin-bottom: 6px; }
+  .tf-hist li { margin: 3px 0 3px 18px; }
+  @media (max-width: 560px) { .tf-grid { grid-template-columns: 1fr; } }
+
+  /* mis tareas (operario) */
+  .mt-item { display: flex; gap: 14px; align-items: center; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .mt-n { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 750; font-size: 17px; background: var(--accent-soft); color: var(--accent); }
+  .mt-item.cerrada { opacity: .7; box-shadow: none; }
+  .mt-item.cerrada .mt-n { background: var(--surface-2); color: var(--ink-3); }
+  .mt-item .t { font-weight: 650; font-size: 17px; }
+  .mt-item .s { color: var(--ink-2); font-size: 14.5px; }
+  .mt-item .der { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+  .mt-dato { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; }
+  .mt-dato:last-child { border-bottom: none; }
+  .mt-dato .k { width: 104px; flex: none; color: var(--ink-3); font-size: 14px; font-weight: 600; }
+  .listo-tarea { max-width: 440px; margin: 0 auto 14px; }
+  /* ============ rutas (fase 2) ============ */
+  :root { --rt-1: #257de0; --rt-2: #f47230; --rt-3: #00b894; --rt-4: #f2a600; --rt-5: #ee7fac; --rt-6: #008a17; }
+  @media (prefers-color-scheme: dark) {
+    body.modo-oficina { --rt-1: #338ced; --rt-2: #e76624; --rt-3: #00a888; --rt-4: #d28e05; --rt-5: #e24d8b; --rt-6: #0aac23; }
+  }
+  .rt-pasos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .rt-pasos .ancho { grid-column: 1 / -1; }
+  @media (max-width: 1000px) { .rt-pasos { grid-template-columns: 1fr; } }
+  .rt-paso h3 { display: flex; align-items: center; gap: 10px; }
+  .rt-paso h3 .n { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .rt-campos { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .rt-campos label { font-size: 13.5px; color: var(--ink-2); margin-bottom: 4px; }
+  .rt-campos input[type="date"], .rt-campos input[type="time"] { width: auto; padding: 9px 12px; font-size: 15px; border-radius: 10px; }
+  .rt-estr { margin-top: 12px; display: grid; gap: 8px; }
+  .rt-estr button { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .rt-estr button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .rt-estr button i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink-3); flex: none; margin-top: 3px; }
+  .rt-estr button.on i { border: 5px solid var(--accent); }
+  .rt-estr b { display: block; font-size: 15px; }
+  .rt-estr span { font-size: 13.5px; color: var(--ink-2); }
+  .rt-check { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; margin: 0; font-weight: 500; cursor: pointer; }
+  .rt-check:last-child { border-bottom: none; }
+  .rt-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+  .rt-check .nom { flex: 1; min-width: 0; }
+  .rt-check .nom small { display: block; color: var(--ink-2); font-size: 13px; font-weight: 400; }
+  .rt-check .cap { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+  .rt-check .cap input { width: 64px; padding: 6px 8px; font-size: 14px; border-radius: 8px; }
+  .rt-check .falta { color: var(--bad); font-size: 12.5px; font-weight: 650; }
+  .rt-lista { max-height: 380px; overflow-y: auto; margin-top: 6px; }
+  .rt-acc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 8px; }
+  .rt-acc .primary, .rt-acc .ghost { width: auto; min-height: 48px; padding: 10px 20px; }
+  .rt-acc label { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 500; color: var(--ink-2); margin: 0; }
+  .rt-res { margin-top: 22px; }
+  .rt-res-tit { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .rt-res-tit h2 { font-size: 20px; }
+  .rt-res-tit p { color: var(--ink-2); font-size: 14.5px; }
+  .rt-rutas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .rt-ruta { border-top: 4px solid var(--rc); }
+  .rt-ruta h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rt-ruta .sub { font-variant-numeric: tabular-nums; }
+  .rt-carga { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .rt-carga .m { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .rt-carga .m b { display: block; height: 100%; border-radius: 4px; background: var(--rc); }
+  .rt-carga.pasada { color: var(--warn); font-weight: 700; }
+  .rt-paradas { list-style: none; padding: 0; margin: 12px 0 0; }
+  .rt-paradas li { display: grid; grid-template-columns: 26px 46px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: start; }
+  .rt-paradas .nro { width: 22px; height: 22px; border-radius: 50%; background: var(--rc); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .rt-paradas .hr { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 13px; padding-top: 2px; }
+  .rt-paradas b { display: block; font-weight: 650; }
+  .rt-paradas small { display: block; color: var(--ink-2); font-size: 12.5px; }
+  .rt-paradas li.vuelta { color: var(--ink-2); font-size: 13px; }
+  .rt-mapa { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .rt-mapa svg { display: block; width: 100%; min-width: 560px; height: auto; }
+  .rt-mapa .pl { font-size: 11.5px; fill: var(--ink-2); font-weight: 600; }
+  .rt-mapa .nro { font-size: 10.5px; font-weight: 750; fill: #fff; }
+  .rt-mapa .halo { stroke: var(--surface); stroke-width: 4px; paint-order: stroke; }
+  .rt-nota { font-size: 12.5px; color: var(--ink-3); margin-top: 8px; }
+  /* ubicaciones */
+  .ub-fila { padding: 12px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ub-fila:first-of-type { border-top: none; }
+  .ub-fila .cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 650; }
+  .ub-fila .ok { color: var(--ok); font-size: 13px; font-weight: 650; }
+  .ub-fila .no { color: var(--bad); font-size: 13px; font-weight: 650; }
+  .ub-fila .dos { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; }
+  .ub-fila input { padding: 9px 11px; font-size: 14.5px; border-radius: 10px; }
+  @media (max-width: 560px) { .ub-fila .dos { grid-template-columns: 1fr; } }
+  .ub-ayuda { font-size: 13.5px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -340,6 +612,7 @@
   <img class="brand-logo" id="brandLogo" alt="ADC Fumigación S.R.L.">
   <div class="brand-sep"></div>
   <div class="brand">Control de plagas</div>
+  <button class="of-volver" id="ofVolver" hidden onclick="irOficina()">‹ Panel de oficina</button>
   <div class="who" id="whoBadge"><span class="dot"></span><span id="whoName"></span></div>
 </div>
 
@@ -351,12 +624,19 @@
       <p class="lead">Tocá tu nombre para empezar.</p>
     </div>
     <div class="stack" id="nameList"></div>
-    <div class="section-title"><h2>Supervisión</h2></div>
+    <div class="section-title"><h2>Oficina y supervisión</h2></div>
+    <div class="stack">
+    <button class="big-btn" onclick="abrirOficina()">
+      <span class="icon">◧</span>
+      <span><span class="t">Panel de oficina</span><br><span class="s">Tareas, calendario y avance de cada operario</span></span>
+      <span class="arrow">›</span>
+    </button>
     <button class="big-btn" onclick="abrirTablero()">
       <span class="icon" style="background:var(--ocu-soft); color:var(--ocu)">📊</span>
       <span><span class="t">Tablero del supervisor</span><br><span class="s">Consumo, capturas y mapa de cada planta</span></span>
       <span class="arrow">›</span>
     </button>
+    </div>
     <button class="backlink" onclick="abrirAjustes()">⚙ Ajustes (administrador)</button>
   </section>
 
@@ -364,6 +644,7 @@
     <div class="screen-head">
       <h1>¿En qué planta vas a trabajar?</h1>
     </div>
+    <div class="stack" id="plantaMisTareas" style="margin-bottom:12px"></div>
     <div class="stack" id="plantaList"></div>
     <button class="backlink" onclick="go('scr-quien')">‹ Cambiar de operario</button>
   </section>
@@ -617,6 +898,7 @@
       <h1 id="listoTitle">Registro guardado</h1>
       <p class="lead" id="listoSub"></p>
     </div>
+    <div class="listo-tarea" id="listoTarea" hidden></div>
     <div class="stack" style="max-width:440px; margin:10px auto 0">
       <button class="primary sup" id="listoInforme">📊 Ver informe para el supervisor</button>
       <button class="primary" id="listoMail">Enviar reporte por mail</button>
@@ -693,7 +975,7 @@
     <p class="tab-fuente" id="tabFuente"></p>
     <div class="demo-banner" id="tabDemoBanner" hidden><span>ⓘ</span><span>Estás viendo datos de ejemplo para la presentación. No son registros reales y no se guardan.</span></div>
     <div id="tabCuerpo"></div>
-    <button class="backlink" onclick="go('scr-quien')">‹ Volver</button>
+    <button class="backlink" onclick="volverDeSupervision()">‹ Volver</button>
   </section>
 
   <section class="screen" id="scr-plano">
@@ -814,7 +1096,54 @@
       <button class="ghost" style="color:var(--bad); margin-top:10px" onclick="borrarTodosLosRegistros()">Borrar todos los registros de esta tablet</button>
     </div>
 
-    <button class="backlink" onclick="go(operario ? 'scr-menu' : 'scr-quien')">‹ Volver</button>
+    <button class="backlink" onclick="volverDeSupervision()">‹ Volver</button>
+  </section>
+
+  <section class="screen" id="scr-oficina">
+    <div class="of">
+      <nav class="of-nav" aria-label="Panel de oficina">
+        <div class="of-nav-tit">Oficina</div>
+        <button class="it" data-v="inicio" onclick="irOficina('inicio')"><span class="ic">◧</span>Inicio</button>
+        <button class="it" data-v="tareas" onclick="irOficina('tareas')"><span class="ic">≡</span>Tareas</button>
+        <button class="it" data-v="calendario" onclick="irOficina('calendario')"><span class="ic">▦</span>Calendario</button>
+        <button class="it" data-v="rutas" onclick="irOficina('rutas')"><span class="ic">⤳</span>Rutas</button>
+        <div class="of-nav-tit">Campo</div>
+        <button class="it" onclick="ofiAppOperario()"><span class="ic">▢</span>App del operario</button>
+        <button class="it" onclick="abrirTablero()"><span class="ic">◉</span>Tablero de plantas</button>
+        <button class="it" onclick="abrirAjustes()"><span class="ic">⚙</span>Ajustes</button>
+        <div class="of-nav-pie">
+          <span id="ofSync"></span>
+          <label><input type="checkbox" id="ofInicioChk" onchange="ofiInicioEquipo(this.checked)"> Abrir este equipo directo en el panel</label>
+          <button class="salir" onclick="salirOficina()">Salir del panel ›</button>
+        </div>
+      </nav>
+      <div class="of-main">
+        <header class="of-head">
+          <div>
+            <div class="eyebrow" id="ofEyebrow">Panel de oficina</div>
+            <h1 id="ofTit">Inicio</h1>
+            <p class="lead" id="ofSub"></p>
+          </div>
+          <button class="primary" onclick="abrirFormTarea()">＋ Nueva tarea</button>
+        </header>
+        <div class="of-filtros" id="ofFiltros"></div>
+        <div id="ofAvisos"></div>
+        <div id="ofCuerpo"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="scr-mistareas">
+    <div class="screen-head">
+      <div class="eyebrow" id="mtEyebrow"></div>
+      <h1>Tus tareas de hoy</h1>
+      <p class="lead" id="mtLead"></p>
+    </div>
+    <div class="stack" id="mtLista"></div>
+    <div class="stack" style="margin-top:18px">
+      <button class="ghost" onclick="irAPlantas()">Hacer otra tarea que no está en la lista ›</button>
+    </div>
+    <button class="backlink" onclick="go('scr-quien')">‹ Cambiar de operario</button>
   </section>
 
 </div>
@@ -908,6 +1237,24 @@
     </div>
   </div>
 </div>
+
+<div class="modal-veil tf-veil no-print" id="tfVeil" onclick="if(event.target===this) cerrarFormTarea()">
+  <div class="modal tf" role="dialog" aria-modal="true" aria-labelledby="tfTit">
+    <h2 id="tfTit">Nueva tarea</h2>
+    <div id="tfCuerpo"></div>
+  </div>
+</div>
+
+<div class="sheet-veil no-print" id="mtVeil" onclick="if(event.target===this) cerrarMtSheet()">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtSheetTit">
+    <div class="eyebrow" id="mtSheetEyebrow"></div>
+    <h2 id="mtSheetTit"></h2>
+    <div id="mtSheetCuerpo" style="margin-top:10px"></div>
+    <div class="stack" id="mtSheetAcc" style="margin-top:18px"></div>
+  </div>
+</div>
+
+<div id="ofTip" role="tooltip"></div>
 
 <div class="toast no-print" id="toast"></div>
 
@@ -1010,7 +1357,10 @@ function migrar(db) {
   if (!db.estExtra) db.estExtra = {};
   if (!db.sync) db.sync = {};
   if (!db.sync.cfg) db.sync.cfg = {};      // por clave de config: { h: hash sincronizado, at: fecha en el servicio }
-  if (!db.sync.regs) db.sync.regs = {};    // por tarea: hash de lo último que se subió
+  if (!db.sync.regs) db.sync.regs = {};
+  if (!db.agenda) db.agenda = [];                 // tareas programadas desde el panel de oficina
+  if (!db.sync.agendaPend) db.sync.agendaPend = {};   // tareas cambiadas en la oficina, por subir
+  if (!db.sync.estadoPend) db.sync.estadoPend = [];   // cambios de estado del operario, por subir    // por tarea: hash de lo último que se subió
   if (!db.sync.equipo) db.sync.equipo = 'eq-' + Math.random().toString(36).slice(2, 8);   // estaciones que agregó el supervisor, por plano
   if (!db.plantas || !db.plantas.length) db.plantas = [{ id: 'p1', nombre: 'Frigorífico Cabildo', mail: '', empresa: 'ADC SRL' }];
   db.plantas.forEach(p => { if (p.mail === undefined) p.mail = ''; if (!p.empresa) p.empresa = 'ADC SRL'; });
@@ -1112,9 +1462,11 @@ const $ = id => document.getElementById(id);
 
 /* ============ navegación ============ */
 function go(id) {
-  if (id === 'scr-quien') adminOk = false;
+  if (id === 'scr-quien' && !oficinaActiva) adminOk = false;
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
   $(id).classList.add('on');
+  document.body.classList.toggle('modo-oficina', id === 'scr-oficina');
+  $('ofVolver').hidden = !(oficinaActiva && id !== 'scr-oficina');
   if (id !== 'scr-plano') $('edBarra').hidden = true;
   window.scrollTo({ top: 0 });
 }
@@ -1177,7 +1529,7 @@ function fFecha(iso, conHora) {
   return f + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 function nombreEstado(k) { const e = ESTADOS.find(x => x.k === k); return e ? e.n : k; }
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 let toastTimer;
 function toast(msg) {
@@ -1188,6 +1540,7 @@ function toast(msg) {
 
 let modalCb = null;
 function confirmar(tit, txt, cb, botonTxt) {
+  const vieja = $('modalIn'); if (vieja) vieja.remove();
   $('modalTit').textContent = tit;
   $('modalTxt').textContent = txt;
   const ok = $('modalOk');
@@ -1197,6 +1550,14 @@ function confirmar(tit, txt, cb, botonTxt) {
   $('modalVeil').classList.add('on');
 }
 function cerrarModal() { $('modalVeil').classList.remove('on'); modalCb = null; }
+// Como confirmar(), con un texto para completar.
+function pedirTexto(tit, txt, placeholder, cb, botonTxt) {
+  confirmar(tit, txt, () => cb(($('modalIn') ? $('modalIn').value : '').trim().slice(0, 300)), botonTxt);
+  const ta = document.createElement('textarea');
+  ta.id = 'modalIn'; ta.rows = 3; ta.placeholder = placeholder || ''; ta.style.cssText = 'width:100%; margin:4px 0 14px';
+  $('modalTxt').after(ta);
+  setTimeout(() => ta.focus(), 50);
+}
 document.addEventListener('DOMContentLoaded', () => {
   $('modalOk').addEventListener('click', () => { const cb = modalCb; cerrarModal(); if (cb) cb(); });
 });
@@ -1208,10 +1569,7 @@ function renderNombres() {
     const b = document.createElement('button');
     b.className = 'big-btn name-btn';
     b.innerHTML = `<span class="avatar">${esc(n[0].toUpperCase())}</span><span class="t">${esc(n)}</span><span class="arrow">›</span>`;
-    b.onclick = () => {
-      operario = n; $('whoName').textContent = n; $('whoBadge').style.display = 'flex';
-      irAPlantas();
-    };
+    b.onclick = () => elegirOperario(n);
     nl.appendChild(b);
   });
   if (!DB.operarios.length) nl.innerHTML = '<p class="lead">No hay operarios cargados. Agregalos desde Ajustes.</p>';
@@ -1219,6 +1577,7 @@ function renderNombres() {
 
 function irAPlantas() {
   renderPlantas();
+  renderAccesoMisTareas();
   go('scr-planta');
 }
 
@@ -1229,7 +1588,12 @@ function renderPlantas() {
     b.className = 'big-btn';
     const sectores = DB.sectores.filter(s => s.plantaId === p.id).length;
     b.innerHTML = `<span class="icon">🏭</span><span><span class="t">${esc(p.nombre)}</span><br><span class="s">${sectores} sector${sectores === 1 ? '' : 'es'} cargado${sectores === 1 ? '' : 's'}</span></span><span class="arrow">›</span>`;
-    b.onclick = () => { plantaActual = p; renderMenu(); go('scr-menu'); };
+    b.onclick = () => {
+      // si eligió otra planta, la tarea que había empezado deja de ser "la de ahora"
+      const ta = tareaActiva && DB.agenda ? DB.agenda.find(x => x.id === tareaActiva) : null;
+      if (ta && ta.plantaId !== p.id) tareaActiva = null;
+      plantaActual = p; renderMenu(); go('scr-menu');
+    };
     pl.appendChild(b);
   });
   if (!DB.plantas.length) pl.innerHTML = '<p class="lead">No hay plantas cargadas. Agregalas desde Ajustes.</p>';
@@ -1269,6 +1633,7 @@ function renderMenu() {
     btns.append(bc, bd); div.appendChild(btns);
     av.appendChild(div);
   }
+  avisoTareaActiva(av);
   // El recordatorio de copia de seguridad se sacó del menú (hacía ruido);
   // la copia se sigue exportando desde Ajustes → Copia de seguridad.
 }
@@ -1930,6 +2295,7 @@ function goListo(obj, tipo) {
   $('listoCompartir').onclick = () => sinFirmas ? compartir(obj) : conGuardiaDeFirmas(obj, tipo, () => compartir(obj));
   $('listoPdf').style.display = imprimir ? 'flex' : 'none';
   if (imprimir) $('listoPdf').onclick = () => conGuardiaDeFirmas(obj, tipo, () => imprimir(obj));
+  tareaEnListo(obj, tipo);
   go('scr-listo');
 }
 
@@ -4367,7 +4733,7 @@ async function enviarInforme(btn) {
 // agregadas y WhatsApp) y todas las tareas quedan en la planilla "Control de
 // plagas - datos" del servicio de Google. Cada celular baja la configuración
 // al abrir la app (alcanza con mandarle el link) y sube sus tareas solo.
-const CLAVES_CONFIG = ['operarios', 'plantas', 'sectores', 'productos', 'estExtra', 'envio'];
+const CLAVES_CONFIG = ['operarios', 'plantas', 'sectores', 'productos', 'estExtra', 'envio', 'rutas'];
 let pinSesion = null, rolSesion = null;   // PIN validado en esta sesión (nunca se guarda)
 let central = { estado: 'sin-servicio', cuando: null, error: '', viejo: false };
 let syncTimer = null, sincronizando = false, syncOtraVez = false, ultimaBajada = 0;
@@ -4390,6 +4756,7 @@ function hashTxt(s) {
 function valorConfig(k) {
   if (k === 'envio') return { waSupervisor: DB.config.waSupervisor || '', waNumero: DB.config.waNumero || '', mailDestino: DB.config.mailDestino || '' };
   if (k === 'productos') return DB.config.productos || [];
+  if (k === 'rutas') return DB.config.rutas || null;
   return DB[k] == null ? null : DB[k];
 }
 function ponerConfig(k, v) {
@@ -4399,6 +4766,7 @@ function ponerConfig(k, v) {
     DB.config.waNumero = v.waNumero || '';
     DB.config.mailDestino = v.mailDestino || '';
   } else if (k === 'productos') DB.config.productos = v;
+  else if (k === 'rutas') DB.config.rutas = v;
   else DB[k] = v;
 }
 const hashConfig = k => hashTxt(JSON.stringify(valorConfig(k)));
@@ -4532,6 +4900,7 @@ async function sincronizar() {
   } catch (e) {
     central.estado = 'error'; central.error = String(e.message || e);
   } finally {
+    await sincronizarAgenda();
     sincronizando = false;
     if ($('scr-ajustes').classList.contains('on')) renderEstadoCentral();
     if (syncOtraVez) { syncOtraVez = false; programarSync(); }
@@ -4873,7 +5242,7 @@ function pedirPinSupervisor(cb) {
   setTimeout(() => $('pinInput').focus(), 120);
 }
 function abrirTablero() {
-  pedirPinSupervisor(() => {
+  (oficinaActiva && adminOk ? cb => cb() : pedirPinSupervisor)(() => {
     if (!tablero.plantaId || !DB.plantas.some(p => p.id === tablero.plantaId)) {
       const conPlano = DB.plantas.find(p => planoDePlanta(p.nombre));
       tablero.plantaId = (conPlano || DB.plantas[0] || {}).id || null;
@@ -5174,6 +5543,1351 @@ async function cambiarPinSupervisor() {
   DB.config.supPin = nuevo; persistir(); toast('PIN del supervisor actualizado');
 }
 
+/* ============ agenda: tareas programadas desde el panel de oficina ============ */
+// La oficina carga las tareas (planta, tipo, fecha, operario, prioridad) y
+// el operario las ve en "Tus tareas de hoy", en el orden planificado. Al
+// hacerlas usa los mismos formularios de siempre: el registro que guarda
+// queda vinculado a la tarea y el estado vuelve a la oficina.
+const TIPOS_TAREA = [
+  { k: 'desrat', n: 'Desratización', i: '◉' },
+  { k: 'orden',  n: 'Servicio esporádico', i: '✦' },
+  { k: 'uv',     n: 'Monitoreo de trampas UV', i: '💡' },
+  { k: 'des',    n: 'Desinsectación', i: '🐜' },
+  { k: 'jaulas', n: 'Jaulas', i: '▦' },
+  { k: 'otro',   n: 'Otra tarea', i: '•' },
+];
+// Orden fijo (también en las barras): finalizada, en curso, pendiente, cancelada.
+const ESTADOS_TAREA = [
+  { k: 'finalizada', n: 'Finalizada', c: 'var(--st-fin)' },
+  { k: 'en_curso',   n: 'En curso',   c: 'var(--st-cur)' },
+  { k: 'pendiente',  n: 'Pendiente',  c: 'var(--st-pen)' },
+  { k: 'cancelada',  n: 'Cancelada',  c: 'var(--st-can)' },
+];
+const PRIORIDADES = [{ k: 'alta', n: 'Alta' }, { k: 'media', n: 'Media' }, { k: 'baja', n: 'Baja' }];
+const DURACIONES = [30, 60, 90, 120, 180, 240, 360, 480];
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const JORNADA_MIN = 8 * 60;            // capacidad de un operario por día
+const CLAVE_INICIO = 'adc-inicio';      // 'oficina': este equipo abre en el panel
+const VENTANA_DIAS = 120;               // cuántos días hacia atrás se bajan del servicio
+
+const tipoTarea = k => TIPOS_TAREA.find(t => t.k === k) || TIPOS_TAREA[TIPOS_TAREA.length - 1];
+const estadoTarea = k => ESTADOS_TAREA.find(e => e.k === k) || ESTADOS_TAREA[2];
+function diaISO(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function diaDe(s) { const [a, m, d] = String(s).split('-').map(Number); return new Date(a, (m || 1) - 1, d || 1); }
+function sumarDias(s, n) { const d = diaDe(s); d.setDate(d.getDate() + n); return diaISO(d); }
+function lunesISO(s) { const d = diaDe(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return diaISO(d); }
+function fDia(s, largo) {
+  const d = diaDe(s);
+  if (largo) return d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return DIAS_CORTOS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1);
+}
+function fDuracion(min) { min = Number(min) || 0; const h = Math.floor(min / 60), m = min % 60; return h ? (m ? `${h} h ${m}` : `${h} h`) : `${m} min`; }
+const tareasVivas = () => (DB.agenda || []).filter(t => !t.borrada);
+const abierta = t => t.estado === 'pendiente' || t.estado === 'en_curso';
+const atrasada = t => abierta(t) && t.fecha < diaISO();
+function ordenTareas(a, b) {
+  return String(a.fecha).localeCompare(String(b.fecha)) || ((a.orden || 999) - (b.orden || 999))
+    || String(a.hora || '99').localeCompare(String(b.hora || '99')) || String(a.plantaNombre).localeCompare(String(b.plantaNombre));
+}
+const plantaDeTarea = t => DB.plantas.find(p => p.id === t.plantaId) || DB.plantas.find(p => p.nombre === t.plantaNombre) || null;
+const nuevoIdTarea = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function ubicacionTarea(t) { return [(t.sectores || []).join(', '), t.ubicacion].filter(Boolean).join(' · '); }
+function pillEstado(t) {
+  if (atrasada(t)) return `<span class="stp atr"><i style="background:${estadoTarea(t.estado).c}"></i>${esc(estadoTarea(t.estado).n)} · atrasada</span>`;
+  const e = estadoTarea(t.estado);
+  return `<span class="stp"><i style="background:${e.c}"></i>${esc(e.n)}</span>`;
+}
+function prioHtml(p) {
+  if (p === 'alta') return '<span class="prio alta">▲ Alta</span>';
+  if (p === 'baja') return '<span class="prio baja">▽ Baja</span>';
+  return '<span class="prio">Media</span>';
+}
+
+// ---------- cambios locales (se suben solos) ----------
+function marcarParaSubir(t) { if (!t.ejemplo) DB.sync.agendaPend[t.id] = Date.now(); }
+function guardarTareaLocal(t) {
+  const i = DB.agenda.findIndex(x => x.id === t.id);
+  if (i >= 0) DB.agenda[i] = t; else DB.agenda.push(t);
+  marcarParaSubir(t);
+  persistir();
+}
+// El estado lleva su propia fecha: el servicio se queda con el cambio más nuevo.
+function cambiarEstado(t, estado, opts) {
+  opts = opts || {};
+  let cuando = hoyISO();
+  const previo = new Date(t.estadoAt || '').getTime();
+  if (!isNaN(previo) && cuando <= t.estadoAt) cuando = new Date(previo + 1).toISOString();
+  t.estado = estado; t.estadoAt = cuando;
+  t.historial = (t.historial || []).concat([{ estado, cuando, quien: opts.quien || '', nota: opts.nota || '' }]).slice(-30);
+  if (opts.desdeOficina) marcarParaSubir(t);
+  else if (!t.ejemplo) DB.sync.estadoPend.push({ id: t.id, estado, estadoAt: cuando, quien: opts.quien || '', nota: opts.nota || '' });
+  persistir();
+}
+function vincularRegistro(t, clase, obj) {
+  const v = { clase, id: String(obj.id), fecha: obj.fecha, resumen: tituloInforme(clase, obj) + ' · ' + resumenCorto(clase, obj) };
+  if ((t.vinculos || []).some(x => x.id === v.id)) return;
+  t.vinculos = (t.vinculos || []).concat([v]);
+  if (!t.ejemplo) DB.sync.estadoPend.push({ id: t.id, vinculo: v });
+  persistir();
+}
+
+// ---------- sincronización con el servicio ----------
+let agendaCentral = { estado: 'local', cuando: null, error: '' };   // local | ok | viejo | error
+const ID_TAREA = /^[A-Za-z0-9_-]{1,40}$/;
+function tareaValida(t) {
+  if (!t || !ID_TAREA.test(String(t.id || ''))) return null;
+  const o = Math.round(Number(t.orden));
+  t.orden = o >= 1 ? Math.min(99, o) : null;
+  return t;
+}
+function reemplazarTarea(s) {
+  if (!tareaValida(s)) return;
+  const i = DB.agenda.findIndex(x => x.id === s.id);
+  if (i >= 0) DB.agenda[i] = s; else DB.agenda.push(s);
+}
+async function bajarAgenda() {
+  if (!servicioUrl()) { agendaCentral = { estado: 'local' }; return false; }
+  const desde = sumarDias(diaISO(), -VENTANA_DIAS);
+  const gen = agendaGen;
+  let j;
+  try { j = await llamar({ accion: 'agenda', desde }); }
+  catch (e) { agendaCentral = { estado: 'error', error: 'sin conexión con el servicio' }; return false; }
+  // si mientras bajaba se subió algo, esta copia ya es vieja: se descarta (la próxima bajada trae la buena)
+  if (gen !== agendaGen) return false;
+  if (!j || !j.ok || !Array.isArray(j.tareas)) {
+    const viejo = !!(j && /desconocid/i.test(String(j.error)));
+    agendaCentral = { estado: viejo ? 'viejo' : 'error', error: viejo ? '' : ((j && j.error) || 'respuesta inválida') };
+    return false;
+  }
+  const delServicio = new Map(j.tareas.filter(tareaValida).map(t => [t.id, t]));
+  const conEstadoPend = new Set(DB.sync.estadoPend.map(c => c.id));
+  const out = [];
+  DB.agenda.forEach(t => {
+    if (t.ejemplo || DB.sync.agendaPend[t.id] || conEstadoPend.has(t.id)) { out.push(t); delServicio.delete(t.id); return; }   // lo local manda
+    const s = delServicio.get(t.id);
+    if (s) { out.push(s); delServicio.delete(t.id); }
+    else if (t.fecha < desde && !abierta(t)) out.push(t);   // fuera de la ventana: se conserva
+    // si no está en el servicio y entra en la ventana, se borró de la planilla
+  });
+  delServicio.forEach(t => out.push(t));
+  DB.agenda = out;
+  agendaCentral = { estado: 'ok', cuando: new Date(), error: '' };
+  guardarLocal();
+  return true;
+}
+let agendaGen = 0;   // sube con cada subida: una bajada que empezó antes se descarta
+async function subirAgenda() {
+  const pend = Object.assign({}, DB.sync.agendaPend);
+  // ids que ya no existen en el equipo: nada que subir
+  Object.keys(pend).forEach(id => { if (!DB.agenda.some(t => t.id === id)) { delete DB.sync.agendaPend[id]; delete pend[id]; } });
+  const ids = Object.keys(pend);
+  if (!ids.length || agendaCentral.estado === 'viejo' || !pinSesion || rolSesion !== 'admin') return;
+  // de a 100: el servicio procesa hasta 300 por vez, y solo se da por subido lo que confirmó
+  for (let k = 0; k < ids.length; k += 100) {
+    const tareas = ids.slice(k, k + 100).map(id => DB.agenda.find(t => t.id === id)).filter(Boolean);
+    const j = await llamar({ accion: 'agenda-guardar', pin: pinSesion, tareas });
+    if (j && !j.ok && /desconocid/i.test(String(j.error))) { agendaCentral = { estado: 'viejo' }; return; }
+    if (j && !j.ok && /PIN/i.test(String(j.error))) {
+      // el PIN cambió en otro equipo: no se reintenta (cada intento fallido cuenta para el bloqueo)
+      pinSesion = null; rolSesion = null; adminOk = false;
+      throw new Error('el PIN de administrador cambió: salí del panel y volvé a entrar');
+    }
+    if (!j || !j.ok) throw new Error((j && j.error) || 'respuesta inválida');
+    agendaGen++;
+    (j.tareas || []).forEach(s => {
+      if (DB.sync.agendaPend[s.id] !== pend[s.id]) return;   // se volvió a cambiar mientras subía: queda pendiente
+      reemplazarTarea(s);
+      delete DB.sync.agendaPend[s.id];
+    });
+    guardarLocal();
+  }
+}
+async function subirEstados() {
+  const n = DB.sync.estadoPend.length;
+  if (!n || agendaCentral.estado === 'viejo') return;
+  const cambios = DB.sync.estadoPend.slice(0, Math.min(n, 50));
+  const j = await llamar({ accion: 'agenda-estado', cambios });
+  if (j && !j.ok && /desconocid/i.test(String(j.error))) { agendaCentral = { estado: 'viejo' }; return; }
+  if (!j || !j.ok) throw new Error((j && j.error) || 'respuesta inválida');
+  agendaGen++;
+  DB.sync.estadoPend.splice(0, cambios.length);
+  const quedan = new Set(DB.sync.estadoPend.map(c => c.id));
+  (j.tareas || []).forEach(s => { if (!quedan.has(s.id) && !DB.sync.agendaPend[s.id]) reemplazarTarea(s); });
+  guardarLocal();
+}
+async function sincronizarAgenda() {
+  if (!servicioUrl()) return;
+  try {
+    // si el servicio estaba sin actualizar, se vuelve a probar (quizás ya lo actualizaron)
+    if (agendaCentral.estado === 'viejo') await bajarAgenda();
+    await subirAgenda();
+    await subirEstados();
+    if (agendaCentral.estado !== 'viejo') agendaCentral.estado = 'ok', agendaCentral.cuando = new Date();
+  } catch (e) {
+    const m = String(e.message || e);
+    agendaCentral = { estado: 'error', error: /fetch|network|load failed|NetworkError/i.test(m) ? 'sin conexión' : m };
+  }
+  refrescarAgendaVistas();
+}
+function refrescarAgendaVistas() {
+  const actual = (document.querySelector('.screen.on') || {}).id;
+  try {
+    if (actual === 'scr-oficina' && !$('tfVeil').classList.contains('on')) renderOficina();
+    else if (actual === 'scr-oficina') renderSyncOficina();
+    if (actual === 'scr-mistareas') renderMisTareas();
+    if (actual === 'scr-planta') renderAccesoMisTareas();
+  } catch (e) { /* pantalla sin datos todavía */ }
+}
+
+/* ============ panel de oficina ============ */
+let oficinaActiva = false;
+let ofi = { vista: 'inicio', periodo: 'semana', operario: '', planta: '', estado: '', busca: '', semana: null };
+
+function abrirOficina() {
+  pedirPin(() => {
+    oficinaActiva = true;
+    if (localStorage.getItem(CLAVE_INICIO) === null && window.innerWidth >= 1024) localStorage.setItem(CLAVE_INICIO, 'oficina');
+    irOficina();
+    bajarAgenda().then(() => { refrescarAgendaVistas(); programarSync(); });
+  });
+}
+function irOficina(vista) {
+  if (vista) ofi.vista = vista;
+  document.title = 'Panel de control de plagas';
+  renderOficina();
+  go('scr-oficina');
+}
+function salirOficina() {
+  oficinaActiva = false; adminOk = false;
+  document.title = 'Control de Plagas ADC';
+  go('scr-quien');
+}
+function ofiAppOperario() { go('scr-quien'); }
+function volverDeSupervision() { if (oficinaActiva) irOficina(); else go(operario ? 'scr-menu' : 'scr-quien'); }
+function ofiInicioEquipo(si) { localStorage.setItem(CLAVE_INICIO, si ? 'oficina' : 'app'); toast(si ? 'Este equipo va a abrir en el panel de oficina' : 'Este equipo va a abrir en la app del operario'); }
+function ofiFiltro(campo, valor) {
+  ofi[campo] = valor;
+  renderOficina();
+}
+
+function rangoPeriodo() {
+  const hoy = diaISO();
+  if (ofi.periodo === 'hoy') return [hoy, hoy];
+  if (ofi.periodo === 'semana') { const l = lunesISO(hoy); return [l, sumarDias(l, 6)]; }
+  if (ofi.periodo === 'mes') { const d = new Date(); return [diaISO(new Date(d.getFullYear(), d.getMonth(), 1)), diaISO(new Date(d.getFullYear(), d.getMonth() + 1, 0))]; }
+  return ['0000-00-00', '9999-99-99'];
+}
+function pasaFiltros(t) {
+  return (!ofi.operario || (ofi.operario === '—' ? !t.operario : t.operario === ofi.operario))
+    && (!ofi.planta || t.plantaId === ofi.planta || (!t.plantaId && (DB.plantas.find(p => p.id === ofi.planta) || {}).nombre === t.plantaNombre));
+}
+function tareasDelPeriodo() {
+  const [a, b] = rangoPeriodo();
+  return tareasVivas().filter(t => t.fecha >= a && t.fecha <= b && pasaFiltros(t));
+}
+
+function renderOficina() {
+  document.querySelectorAll('#scr-oficina .of-nav .it[data-v]').forEach(b => {
+    b.classList.toggle('on', b.dataset.v === ofi.vista);
+    b.setAttribute('aria-current', b.dataset.v === ofi.vista ? 'page' : 'false');
+  });
+  $('ofInicioChk').checked = localStorage.getItem(CLAVE_INICIO) === 'oficina';
+  const titulos = { inicio: 'Inicio', tareas: 'Tareas', calendario: 'Calendario', rutas: 'Optimizador de rutas' };
+  $('ofTit').textContent = titulos[ofi.vista];
+  const hoy = fDia(diaISO(), true);
+  $('ofSub').textContent = ofi.vista === 'rutas' ? 'Elegí la jornada, la estrategia, los operarios y las tareas: el sistema las reparte y ordena cada recorrido.'
+    : ofi.vista === 'calendario' ? 'Qué tiene asignado cada operario en la semana. Arrastrá una tarea para moverla de día o de operario.'
+    : ofi.vista === 'tareas' ? 'Todo el trabajo programado, con su estado.' : 'Hoy es ' + hoy + '.';
+  renderFiltrosOficina();
+  renderAvisosOficina();
+  renderSyncOficina();
+  const el = $('ofCuerpo');
+  if (ofi.vista === 'tareas') renderOfiTareas(el);
+  else if (ofi.vista === 'calendario') renderOfiCalendario(el);
+  else if (ofi.vista === 'rutas') renderOfiRutas(el);
+  else renderOfiInicio(el);
+}
+function renderFiltrosOficina() {
+  const per = [['hoy', 'Hoy'], ['semana', 'Esta semana'], ['mes', 'Este mes'], ['todo', 'Todo']];
+  let h = '';
+  if (ofi.vista !== 'calendario' && ofi.vista !== 'rutas')
+    h += `<div class="seg" role="group" aria-label="Período">${per.map(([k, n]) => `<button class="${ofi.periodo === k ? 'on' : ''}" aria-pressed="${ofi.periodo === k}" onclick="ofiFiltro('periodo','${k}')">${n}</button>`).join('')}</div>`;
+  if (ofi.vista !== 'rutas') h += `<select class="of-sel" aria-label="Operario" onchange="ofiFiltro('operario', this.value)">
+    <option value="">Todos los operarios</option>
+    ${DB.operarios.map(n => `<option value="${esc(n)}" ${ofi.operario === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+    <option value="—" ${ofi.operario === '—' ? 'selected' : ''}>Sin asignar</option></select>`;
+  h += `<select class="of-sel" aria-label="Planta" onchange="ofiFiltro('planta', this.value)">
+    <option value="">Todas las plantas</option>
+    ${DB.plantas.map(p => `<option value="${esc(p.id)}" ${ofi.planta === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</select>`;
+  if (ofi.operario || ofi.planta) h += `<button class="mini-btn" onclick="ofi.operario='';ofi.planta='';renderOficina()">Limpiar filtros</button>`;
+  $('ofFiltros').innerHTML = h;
+}
+function renderAvisosOficina() {
+  let h = '';
+  if ((DB.agenda || []).some(t => t.ejemplo && !t.borrada))
+    h += `<div class="of-aviso ej"><span>ⓘ</span><span>Hay tareas de ejemplo para la presentación. No se suben a la planilla.</span><button class="mini-btn" onclick="quitarEjemploAgenda()">Quitar el ejemplo</button></div>`;
+  if (agendaCentral.estado === 'viejo')
+    h += `<div class="of-aviso mal"><span>!</span><span>El servicio de Google todavía no tiene la versión con agenda: las tareas quedan solo en este equipo y los operarios no las ven. Actualizalo según la guía de instalación.</span></div>`;
+  $('ofAvisos').innerHTML = h;
+}
+function renderSyncOficina() {
+  const el = $('ofSync'); if (!el) return;
+  const pend = Object.keys(DB.sync.agendaPend || {}).length + DB.sync.estadoPend.length;
+  let t;
+  if (!servicioUrl()) t = 'Sin servicio: las tareas quedan en este equipo.';
+  else if (agendaCentral.estado === 'error') t = 'Sin conexión: ' + (agendaCentral.error || '') + '.';
+  else if (agendaCentral.estado === 'viejo') t = 'Falta actualizar el servicio.';
+  else if (agendaCentral.estado === 'ok') t = 'Sincronizado ' + (agendaCentral.cuando ? fHora(agendaCentral.cuando) : '') + '.';
+  else t = 'Conectando…';
+  if (pend && servicioUrl()) t += ` ${pend} cambio${pend === 1 ? '' : 's'} por subir.`;
+  el.textContent = t;
+}
+
+// ---------- tooltip de los gráficos ----------
+function prepararTooltip(root) {
+  const tip = $('ofTip');
+  const mostrar = (el, x, y) => {
+    tip.textContent = el.dataset.tip; tip.style.display = 'block';
+    const r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - r.width - 8, x + 14)) + 'px';
+    tip.style.top = Math.max(8, y - r.height - 12) + 'px';
+  };
+  root.addEventListener('mousemove', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el) { tip.style.display = 'none'; return; }
+    mostrar(el, e.clientX, e.clientY);
+  });
+  root.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  root.addEventListener('focusin', e => {
+    const el = e.target.closest('[data-tip]');
+    if (!el) return;
+    const r = el.getBoundingClientRect(); mostrar(el, r.left, r.top);
+  });
+  root.addEventListener('focusout', () => { tip.style.display = 'none'; });
+}
+
+// ---------- vista: inicio (métricas) ----------
+function contarPorEstado(ts) {
+  const c = {}; ESTADOS_TAREA.forEach(e => c[e.k] = 0);
+  ts.forEach(t => { c[t.estado] = (c[t.estado] || 0) + 1; });
+  return c;
+}
+const pct = (n, tot) => tot ? Math.round(n / tot * 100) : 0;
+// Barra apilada por estado. escala: total que ocupa el ancho completo.
+function sbarHtml(c, escala, clase, prefijo) {
+  const tot = ESTADOS_TAREA.reduce((a, e) => a + (c[e.k] || 0), 0);
+  if (!tot) return `<div class="sbar ${clase || ''} sbar-fondo"></div>`;
+  const segs = ESTADOS_TAREA.filter(e => c[e.k]).map(e =>
+    `<span style="flex:${c[e.k]} 0 0; background:${e.c}" data-tip="${esc((prefijo ? prefijo + ' · ' : '') + e.n + ': ' + c[e.k] + ' (' + pct(c[e.k], tot) + '%)')}"></span>`).join('');
+  const ancho = escala ? Math.max(2, tot / escala * 100) : 100;
+  return `<div class="sbar ${clase || ''}" style="width:${ancho}%">${segs}</div>`;
+}
+function leyendaEstadosHtml(c, tot) {
+  return `<div class="of-ley">${ESTADOS_TAREA.map(e => `<span><i style="background:${e.c}"></i>${e.n} <b>${c[e.k] || 0}</b>${tot ? ` · ${pct(c[e.k] || 0, tot)}%` : ''}</span>`).join('')}</div>`;
+}
+function ofCard(titulo, sub, cuerpo, ancho) {
+  return `<section class="of-card${ancho ? ' ancho' : ''}"><h3>${esc(titulo)}</h3>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}<div class="cuerpo">${cuerpo}</div></section>`;
+}
+function filaTareaCorta(t) {
+  const tp = tipoTarea(t.tipo);
+  return `<button class="tl-row" onclick="abrirFormTarea('${esc(t.id)}')">
+    <span class="hr">${esc(t.hora || '—')}</span>
+    <span class="pl">${esc(t.plantaNombre)}${ubicacionTarea(t) ? `<span class="ub">${esc(ubicacionTarea(t))}</span>` : ''}</span>
+    <span class="tp">${tp.i} ${esc(tp.n)}</span>
+    <span class="op ${t.operario ? '' : 'sin'}">${esc(t.operario || 'Sin asignar')}</span>
+    ${prioHtml(t.prioridad)}
+    <span class="stw">${pillEstado(t)}</span>
+  </button>`;
+}
+function renderOfiInicio(el) {
+  const ts = tareasDelPeriodo();
+  const total = ts.length;
+  const c = contarPorEstado(ts);
+  const nPer = { hoy: 'hoy', semana: 'esta semana', mes: 'este mes', todo: 'en total' }[ofi.periodo];
+  if (!tareasVivas().length) {
+    el.innerHTML = `<div class="of-card" style="max-width:640px">
+      <h3>Todavía no hay tareas programadas</h3>
+      <p class="sub" style="font-size:15px; margin-top:6px">Cargá el trabajo de la semana: planta, tipo de tarea, fecha y quién la hace. Cada operario lo ve en su celular al tocar su nombre, en el orden que definas.</p>
+      <div class="tf-acc"><button class="primary" onclick="abrirFormTarea()">＋ Crear la primera tarea</button>
+      <button class="ghost" onclick="generarEjemploAgenda()">Ver con tareas de ejemplo</button></div></div>`;
+    return;
+  }
+  let h = '<div class="of-kpis">';
+  h += `<button class="of-kpi" onclick="ofi.estado='';irOficina('tareas')"><div class="l">Total de tareas</div><div class="v">${total}</div><div class="s">${nPer}</div></button>`;
+  ESTADOS_TAREA.forEach(e => {
+    h += `<button class="of-kpi" onclick="ofi.estado='${e.k}';irOficina('tareas')"><div class="l"><i style="background:${e.c}"></i>${{ finalizada: 'Finalizadas', en_curso: 'En curso', pendiente: 'Pendientes', cancelada: 'Canceladas' }[e.k]}</div>
+      <div class="v">${c[e.k]}</div><div class="s">${pct(c[e.k], total)}% del total</div>
+      <div class="m"><b style="width:${pct(c[e.k], total)}%; background:${e.c}"></b></div></button>`;
+  });
+  h += '</div>';
+  const atr = tareasVivas().filter(t => atrasada(t) && pasaFiltros(t));
+  if (atr.length)
+    h += `<div class="of-aviso mal"><span>!</span><span><b>${atr.length} ${atr.length === 1 ? 'tarea atrasada' : 'tareas atrasadas'}</b>: quedaron sin terminar en días anteriores.</span><button class="mini-btn" onclick="ofi.estado='atrasadas';ofi.periodo='todo';irOficina('tareas')">Ver</button></div>`;
+
+  h += '<div class="of-grid">';
+  // estado general
+  h += ofCard('Estado de las tareas', total ? `${c.finalizada} de ${total} finalizadas ${nPer}` : 'Sin tareas en el período',
+    total ? sbarHtml(c, 0, 'grande') + leyendaEstadosHtml(c, total) : '<p class="of-vacio">No hay tareas con estos filtros.</p>');
+  // avance por operario
+  const ops = DB.operarios.filter(n => !ofi.operario || ofi.operario === n);
+  const filasOp = ops.map(n => ({ n, ts: ts.filter(t => t.operario === n) }));
+  const sinAsig = ts.filter(t => !t.operario);
+  if (sinAsig.length && (!ofi.operario || ofi.operario === '—')) filasOp.push({ n: 'Sin asignar', ts: sinAsig });
+  const maxOp = Math.max(1, ...filasOp.map(f => f.ts.length));
+  h += ofCard('Avance por operario', 'Tareas asignadas y en qué estado están',
+    `<div class="of-filas">${filasOp.map(f => {
+      const cc = contarPorEstado(f.ts);
+      return `<div class="fila"><span class="nom">${esc(f.n)}</span>${sbarHtml(cc, maxOp, '', f.n)}<span class="val">${f.ts.length ? `<b>${cc.finalizada}</b> de ${f.ts.length}` : 'sin tareas'}</span></div>`;
+    }).join('')}</div>${leyendaEstadosHtml(contarPorEstado(ts), 0).replace(/ <b>\d+<\/b>/g, '')}`);
+  // por tipo
+  const porTipo = TIPOS_TAREA.map(tp => ({ tp, n: ts.filter(t => t.tipo === tp.k).length })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  const maxT = Math.max(1, ...porTipo.map(x => x.n));
+  h += ofCard('Tareas por tipo', 'Qué trabajo se programó en el período',
+    porTipo.length ? `<div class="of-filas">${porTipo.map(x => `<div class="fila"><span class="nom">${x.tp.i} ${esc(x.tp.n)}</span><div class="hbar" style="width:${x.n / maxT * 100}%" data-tip="${esc(x.tp.n + ': ' + x.n)}"></div><span class="val"><b>${x.n}</b></span></div>`).join('')}</div>`
+      : '<p class="of-vacio">No hay tareas con estos filtros.</p>');
+  // por planta
+  const porPlanta = DB.plantas.map(p => ({ p, ts: ts.filter(t => t.plantaId === p.id || (!t.plantaId && t.plantaNombre === p.nombre)) })).filter(x => x.ts.length).sort((a, b) => b.ts.length - a.ts.length);
+  const maxP = Math.max(1, ...porPlanta.map(x => x.ts.length));
+  h += ofCard('Tareas por planta', 'Dónde se concentra el trabajo',
+    porPlanta.length ? `<div class="of-filas">${porPlanta.map(x => {
+      const cc = contarPorEstado(x.ts);
+      return `<div class="fila"><span class="nom" title="${esc(x.p.nombre)}">${esc(x.p.nombre)}</span>${sbarHtml(cc, maxP, '', x.p.nombre)}<span class="val"><b>${cc.finalizada}</b> de ${x.ts.length}</span></div>`;
+    }).join('')}</div>` : '<p class="of-vacio">No hay tareas con estos filtros.</p>');
+  // carga por día
+  if (ofi.periodo === 'semana' || ofi.periodo === 'mes') {
+    const [a, b] = rangoPeriodo();
+    const dias = []; for (let d = a; d <= b; d = sumarDias(d, 1)) dias.push(d);
+    const maxD = Math.max(1, ...dias.map(d => ts.filter(t => t.fecha === d).length));
+    const hoyD = diaISO();
+    const cols = dias.map(d => {
+      const td = ts.filter(t => t.fecha === d); const cc = contarPorEstado(td);
+      const segs = ESTADOS_TAREA.filter(e => cc[e.k]).map(e => `<span style="height:${cc[e.k] / maxD * 100}%; background:${e.c}" data-tip="${esc(fDia(d) + ' · ' + e.n + ': ' + cc[e.k])}"></span>`).join('');
+      return `<div class="col">${segs}${td.length ? `<span class="n" style="bottom:calc(${td.length / maxD * 100}% + 3px)">${td.length}</span>` : ''}</div>`;
+    }).join('');
+    const xs = dias.map(d => `<span class="${d === hoyD ? 'hoy' : ''}">${dias.length > 10 ? diaDe(d).getDate() : fDia(d)}</span>`).join('');
+    h += ofCard('Tareas por día', 'Cantidad de tareas programadas cada día, por estado', `<div class="cols">${cols}</div><div class="cols-x">${xs}</div>${leyendaEstadosHtml(c, 0).replace(/ <b>\d+<\/b>/g, '')}`, true);
+  }
+  // jornada de hoy
+  const hoyTs = tareasVivas().filter(t => t.fecha === diaISO() && pasaFiltros(t)).sort(ordenTareas);
+  h += ofCard('Jornada de hoy', hoyTs.length ? `${hoyTs.length} ${hoyTs.length === 1 ? 'tarea' : 'tareas'} · tocá una para ver o editar` : '',
+    hoyTs.length ? `<div class="tl">${hoyTs.map(filaTareaCorta).join('')}</div>` : '<p class="of-vacio">No hay tareas para hoy con estos filtros.</p>', true);
+  h += '</div>';
+  el.innerHTML = h;
+}
+
+// ---------- vista: listado de tareas ----------
+function renderOfiTareas(el) {
+  const est = [['', 'Todas'], ['pendiente', 'Pendientes'], ['en_curso', 'En curso'], ['finalizada', 'Finalizadas'], ['cancelada', 'Canceladas'], ['atrasadas', 'Atrasadas']];
+  el.innerHTML = `<div class="tl-barra">
+      <input type="search" id="ofBusca" placeholder="Buscar planta, sector, operario o detalle" value="${esc(ofi.busca)}" aria-label="Buscar tareas">
+      <button class="mini-btn" onclick="exportarTareas()">⭳ Exportar a Excel</button>
+      <div class="seg" role="group" aria-label="Estado">${est.map(([k, n]) => `<button class="${ofi.estado === k ? 'on' : ''}" aria-pressed="${ofi.estado === k}" onclick="ofi.estado='${k}';renderOfiTareas($('ofCuerpo'))">${n}</button>`).join('')}</div>
+    </div><div id="ofLista"></div>`;
+  $('ofBusca').addEventListener('input', e => { ofi.busca = e.target.value; renderListaTareas(); });
+  renderListaTareas();
+}
+function renderListaTareas() {
+  const ts = tareasDeLaLista();
+  const lista = $('ofLista');
+  if (!ts.length) { lista.innerHTML = '<p class="of-vacio">No hay tareas con estos filtros.</p>'; return; }
+  const hoy = diaISO();
+  let h = `<div class="tl"><div class="tl-row tl-cab"><span>Hora</span><span>Planta y ubicación</span><span>Tipo</span><span>Operario</span><span>Prioridad</span><span>Estado</span></div>`;
+  let dia = null;
+  ts.forEach(t => {
+    if (t.fecha !== dia) {
+      dia = t.fecha;
+      const delDia = ts.filter(x => x.fecha === dia);
+      h += `<div class="tl-dia ${dia === hoy ? 'hoy' : ''}"><span>${dia === hoy ? 'Hoy · ' : ''}${esc(fDia(dia, true))}</span><span>${delDia.length} ${delDia.length === 1 ? 'tarea' : 'tareas'}</span></div>`;
+    }
+    h += filaTareaCorta(t);
+  });
+  lista.innerHTML = h + '</div>';
+}
+
+// ---------- vista: calendario semanal por operario ----------
+function renderOfiCalendario(el) {
+  const lunes = ofi.semana || lunesISO(diaISO());
+  const dias = [0, 1, 2, 3, 4, 5, 6].map(i => sumarDias(lunes, i));
+  const hoy = diaISO();
+  const ts = tareasVivas().filter(t => t.fecha >= dias[0] && t.fecha <= dias[6] && pasaFiltros(t));
+  const filas = DB.operarios.filter(n => !ofi.operario || ofi.operario === n).map(n => ({ n, v: n }));
+  // tareas a nombre de alguien que ya no está en la lista de operarios: que no desaparezcan
+  [...new Set(ts.map(t => t.operario).filter(n => n && !DB.operarios.includes(n)))]
+    .filter(n => !ofi.operario || ofi.operario === n).forEach(n => filas.push({ n: n + ' (ya no está en la lista)', v: n }));
+  if (ts.some(t => !t.operario) || ofi.operario === '—') filas.push({ n: 'Sin asignar', v: '' });
+  const d0 = diaDe(dias[0]), d6 = diaDe(dias[6]);
+  const rot = d0.getMonth() === d6.getMonth()
+    ? `${d0.getDate()} al ${d6.getDate()} de ${d6.toLocaleDateString('es-AR', { month: 'long' })}`
+    : `${d0.getDate()} de ${d0.toLocaleDateString('es-AR', { month: 'long' })} al ${d6.getDate()} de ${d6.toLocaleDateString('es-AR', { month: 'long' })}`;
+  let h = `<div class="cal-nav">
+    <button class="mini-btn" aria-label="Semana anterior" onclick="ofi.semana='${sumarDias(lunes, -7)}';renderOficina()">‹</button>
+    <button class="mini-btn" onclick="ofi.semana=null;renderOficina()">Esta semana</button>
+    <button class="mini-btn" aria-label="Semana siguiente" onclick="ofi.semana='${sumarDias(lunes, 7)}';renderOficina()">›</button>
+    <h2>Semana del ${esc(rot)}</h2></div>`;
+  h += `<div class="cal"><div class="cal-grid"><div class="cal-h">Operario</div>`;
+  dias.forEach(d => { h += `<div class="cal-h ${d === hoy ? 'hoy' : ''}">${DIAS_CORTOS[diaDe(d).getDay()]}<small>${diaDe(d).getDate()}/${diaDe(d).getMonth() + 1}${d === hoy ? ' · hoy' : ''}</small></div>`; });
+  filas.forEach(f => {
+    const suyas = ts.filter(t => (t.operario || '') === f.v);
+    const minSemana = suyas.filter(t => t.estado !== 'cancelada').reduce((a, t) => a + (Number(t.duracion) || 60), 0);
+    const capSemana = JORNADA_MIN * 5;
+    h += `<div class="cal-op"><b>${esc(f.n)}</b><small>${suyas.length} ${suyas.length === 1 ? 'tarea' : 'tareas'} · ${fDuracion(minSemana)}</small>`
+      + (f.v ? `<div class="m" data-tip="${esc(`${fDuracion(minSemana)} de ${fDuracion(capSemana)} de la semana (${pct(minSemana, capSemana)}%)`)}"><b class="${minSemana > capSemana ? 'alta' : ''}" style="display:block; width:${Math.min(100, pct(minSemana, capSemana))}%"></b></div>` : '') + '</div>';
+    dias.forEach(d => {
+      const delDia = suyas.filter(t => t.fecha === d).sort(ordenTareas);
+      const min = delDia.filter(t => t.estado !== 'cancelada').reduce((a, t) => a + (Number(t.duracion) || 60), 0);
+      const finde = [0, 6].includes(diaDe(d).getDay());
+      h += `<div class="cal-cel ${finde ? 'finde' : ''}" data-fecha="${d}" data-op="${esc(f.v)}">`;
+      delDia.forEach(t => {
+        const e = estadoTarea(t.estado);
+        const tp = tipoTarea(t.tipo);
+        h += `<button class="cal-tk ${abierta(t) ? '' : 'cerrada'} ${t.prioridad === 'alta' ? 'alta' : ''}" draggable="true" data-id="${esc(t.id)}" style="--stc:${e.c}"
+          data-tip="${esc(`${t.plantaNombre} · ${tp.n}${t.hora ? ' · ' + t.hora : ''} · ${fDuracion(t.duracion || 60)} · ${e.n}${atrasada(t) ? ' (atrasada)' : ''}`)}"
+          onclick="abrirFormTarea('${esc(t.id)}')"><b>${t.orden ? esc(t.orden) + '. ' : ''}${esc(t.plantaNombre)}</b><span>${tp.i} ${esc(tp.n)}${t.hora ? ' · ' + esc(t.hora) : ''}</span></button>`;
+      });
+      h += `<div class="cal-pie"><button class="cal-add" aria-label="Nueva tarea ${esc(f.n)} ${fDia(d)}" onclick="abrirFormTarea(null, {fecha:'${d}', operario:${esc(JSON.stringify(f.v))}})">＋</button>`
+        + (min ? `<span class="cal-carga ${min > JORNADA_MIN ? 'alta' : ''}" data-tip="${esc(min > JORNADA_MIN ? `Supera la jornada de ${fDuracion(JORNADA_MIN)}` : `Ocupado ${fDuracion(min)} de ${fDuracion(JORNADA_MIN)}`)}">${min > JORNADA_MIN ? '⚠ ' : ''}${fDuracion(min)}</span>` : '') + '</div></div>';
+    });
+  });
+  h += '</div></div>';
+  if (!DB.operarios.length) h += '<p class="of-vacio" style="margin-top:10px">No hay operarios cargados: agregalos en Ajustes.</p>';
+  el.innerHTML = h;
+  // arrastrar y soltar: cambia el día y/o el operario
+  el.querySelectorAll('.cal-tk').forEach(b => b.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('text/plain', b.dataset.id); e.dataTransfer.effectAllowed = 'move'; $('ofTip').style.display = 'none';
+  }));
+  el.querySelectorAll('.cal-cel').forEach(c => {
+    c.addEventListener('dragover', e => { e.preventDefault(); c.classList.add('drop'); });
+    c.addEventListener('dragleave', () => c.classList.remove('drop'));
+    c.addEventListener('drop', e => {
+      e.preventDefault(); c.classList.remove('drop');
+      moverTarea(e.dataTransfer.getData('text/plain'), c.dataset.fecha, c.dataset.op);
+    });
+  });
+}
+function moverTarea(id, fecha, op) {
+  const t = DB.agenda.find(x => x.id === id);
+  if (!t || (t.fecha === fecha && (t.operario || '') === op)) return;
+  t.fecha = fecha; t.operario = op;
+  guardarTareaLocal(t);
+  renderOficina();
+  toast(`Movida a ${fDia(fecha)} · ${op || 'sin asignar'}`);
+}
+
+// ---------- formulario de tarea (alta / edición) ----------
+let tfActual = null;
+let tfEstadoInicial = null;
+function abrirFormTarea(id, pre) {
+  const base = id ? DB.agenda.find(x => x.id === id) : null;
+  if (id && !base) return;
+  const ultimaPlanta = ofi.planta || ((DB.plantas[0] || {}).id || '');
+  tfEstadoInicial = base ? base.estado : null;
+  tfActual = base ? JSON.parse(JSON.stringify(base)) : Object.assign({
+    id: null, plantaId: ultimaPlanta, tipo: 'desrat', fecha: diaISO(), hora: '', duracion: 60,
+    operario: ofi.operario && ofi.operario !== '—' ? ofi.operario : '', prioridad: 'media', detalle: '',
+    sectores: [], ubicacion: '', direccion: '', orden: null, estado: 'pendiente',
+  }, pre || {});
+  if (!tfActual.direccion) { const p = plantaDeTarea(tfActual); if (p && p.direccion) tfActual.direccion = p.direccion; }
+  $('tfTit').textContent = base ? 'Editar tarea' : 'Nueva tarea';
+  renderFormTarea();
+  $('tfVeil').classList.add('on');
+  $('ofTip').style.display = 'none';
+  setTimeout(() => { const f = $('tfPlanta'); if (f) f.focus(); }, 80);
+}
+function cerrarFormTarea() { $('tfVeil').classList.remove('on'); tfActual = null; }
+function tfLeer() {
+  const t = tfActual; if (!t) return;
+  const v = id => $(id) ? $(id).value : '';
+  t.plantaId = v('tfPlanta'); t.tipo = v('tfTipo'); t.fecha = v('tfFecha'); t.hora = v('tfHora');
+  t.duracion = Number(v('tfDur')) || 60; t.operario = v('tfOp'); t.ubicacion = v('tfUbic').trim();
+  t.direccion = v('tfDir').trim(); t.detalle = v('tfDet').trim();
+  const ord = Math.round(Number(v('tfOrden')));
+  t.orden = ord >= 1 ? Math.min(99, ord) : null;
+  t.sectores = Array.from(document.querySelectorAll('#tfSectores .chip.on')).map(c => c.dataset.v);
+  const pr = document.querySelector('#tfPrio button.on'); t.prioridad = pr ? pr.dataset.v : 'media';
+}
+function tfCambioPlanta() {
+  tfLeer();
+  const p = plantaDeTarea(tfActual);
+  tfActual.sectores = [];
+  tfActual.direccion = (p && p.direccion) || '';
+  renderFormTarea();
+}
+function tiposDePlanta(p) {
+  if (!p) return TIPOS_TAREA.map(x => x.k);
+  const m = modeloPara(p.nombre);
+  return TIPOS_TAREA.map(x => x.k).filter(k =>
+    k === 'uv' ? !!m.monitoreoUV : k === 'des' ? !!m.desinsectacion : k === 'jaulas' ? !!(m.palomas || sectorJaulasDe(p)) : true);
+}
+function renderFormTarea() {
+  const t = tfActual;
+  const opt = (v, n, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(n)}</option>`;
+  const p = plantaDeTarea(t);
+  const sectores = p ? DB.sectores.filter(s => s.plantaId === p.id) : [];
+  const editando = !!t.id;
+  let h = `<div class="tf-grid">
+    <div class="full"><label for="tfPlanta">Planta (cliente)</label><select id="tfPlanta" onchange="tfCambioPlanta()">${DB.plantas.map(x => opt(x.id, x.nombre, x.id === t.plantaId)).join('')}</select></div>
+    <div><label for="tfTipo">Tipo de tarea</label><select id="tfTipo">${(() => {
+      const ok = tiposDePlanta(p);
+      if (!ok.includes(t.tipo) && !t.id) t.tipo = ok[0];
+      return TIPOS_TAREA.filter(x => ok.includes(x.k) || x.k === t.tipo)
+        .map(x => opt(x.k, x.i + ' ' + x.n + (ok.includes(x.k) ? '' : ' (esta planta no lo tiene)'), x.k === t.tipo)).join('');
+    })()}</select></div>
+    <div><label for="tfOp">Operario asignado</label><select id="tfOp">${opt('', 'Sin asignar', !t.operario)}${DB.operarios.map(n => opt(n, n, n === t.operario)).join('')}</select></div>
+    ${sectores.length ? `<div class="full"><label>Sectores</label><div class="chips" id="tfSectores">${sectores.map(s => `<button type="button" class="chip ${(t.sectores || []).includes(s.nombre) ? 'on' : ''}" data-v="${esc(s.nombre)}" aria-pressed="${(t.sectores || []).includes(s.nombre)}" onclick="this.classList.toggle('on'); this.setAttribute('aria-pressed', this.classList.contains('on'))">${esc(s.nombre)}</button>`).join('')}</div></div>` : '<div id="tfSectores" hidden></div>'}
+    <div class="full"><label for="tfUbic">Ubicación dentro de la planta</label><input type="text" id="tfUbic" value="${esc(t.ubicacion || '')}" placeholder="Ej.: depósito de harina, oficinas, silo 3"></div>
+    <div class="full"><label for="tfDir">Dirección de la planta</label><input type="text" id="tfDir" value="${esc(t.direccion || '')}" placeholder="Calle, número y localidad (el operario la abre en el mapa)"></div>
+    <div><label for="tfFecha">Fecha</label><input type="date" id="tfFecha" value="${esc(t.fecha)}"></div>
+    <div><label for="tfHora">Hora (opcional)</label><input type="time" id="tfHora" value="${esc(t.hora || '')}"></div>
+    <div><label for="tfDur">Duración estimada</label><select id="tfDur">${DURACIONES.map(m => opt(m, fDuracion(m), m === Number(t.duracion || 60))).join('')}</select></div>
+    <div><label for="tfOrden">Orden en el recorrido del día</label><input type="number" id="tfOrden" min="1" max="50" value="${t.orden || ''}" placeholder="1, 2, 3…"></div>
+    <div class="full"><label>Prioridad</label><div class="seg" id="tfPrio" role="group" aria-label="Prioridad">${PRIORIDADES.map(x => `<button type="button" data-v="${x.k}" class="${(t.prioridad || 'media') === x.k ? 'on' : ''}" aria-pressed="${(t.prioridad || 'media') === x.k}" onclick="document.querySelectorAll('#tfPrio button').forEach(b => { b.classList.toggle('on', b === this); b.setAttribute('aria-pressed', b === this); })">${x.n}</button>`).join('')}</div></div>
+    <div class="full"><label for="tfDet">Detalle para el operario</label><textarea id="tfDet" placeholder="Qué hay que hacer, a quién avisar al llegar, producto a usar…">${esc(t.detalle || '')}</textarea></div>`;
+  if (editando) {
+    h += `<div class="full"><label for="tfEstado">Estado</label><select id="tfEstado">${ESTADOS_TAREA.map(e => opt(e.k, e.n, e.k === t.estado)).join('')}</select></div>`;
+  } else {
+    h += `<div><label for="tfRep">Repetir</label><select id="tfRep" onchange="$('tfVecesBox').hidden = this.value === ''">${opt('', 'No se repite', true)}${opt('7', 'Cada semana')}${opt('14', 'Cada 2 semanas')}${opt('mes', 'Cada mes')}</select></div>
+      <div id="tfVecesBox" hidden><label for="tfVeces">Cantidad de veces</label><input type="number" id="tfVeces" min="2" max="26" value="4"></div>`;
+  }
+  h += `</div><p class="field-err" id="tfError" style="margin-top:12px"></p>
+    <div class="tf-acc"><button class="primary" onclick="guardarFormTarea()">${editando ? 'Guardar cambios' : 'Crear tarea'}</button><button class="ghost" onclick="cerrarFormTarea()">Cancelar</button>
+    ${editando ? `<button class="ghost" style="color:var(--bad)" onclick="eliminarTarea()">Eliminar</button>` : ''}</div>`;
+  if (editando) {
+    const hist = (t.historial || []).slice().reverse();
+    const vin = t.vinculos || [];
+    h += `<div class="tf-hist">`;
+    if (vin.length) h += `<h3>Registros hechos para esta tarea</h3><ul>${vin.map(v => `<li>${esc(v.resumen || v.clase)}${v.fecha ? ' · ' + esc(fFecha(v.fecha, true)) : ''}</li>`).join('')}</ul>`;
+    if (hist.length) h += `<h3 style="margin-top:10px">Historial</h3><ul>${hist.map(x => `<li>${esc(estadoTarea(x.estado).n)} · ${esc(fFecha(x.cuando, true))}${x.quien ? ' · ' + esc(x.quien) : ''}${x.nota ? ' — ' + esc(x.nota) : ''}</li>`).join('')}</ul>`;
+    if (!vin.length && !hist.length) h += 'Sin movimientos todavía.';
+    h += '</div>';
+  }
+  $('tfCuerpo').innerHTML = h;
+}
+function guardarFormTarea() {
+  tfLeer();
+  const t = tfActual;
+  const err = $('tfError');
+  const planta = plantaDeTarea(t);
+  if (!planta) { err.textContent = 'Elegí la planta.'; err.style.display = 'block'; return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.fecha || '')) { err.textContent = 'Elegí la fecha.'; err.style.display = 'block'; return; }
+  t.plantaNombre = planta.nombre;
+  // la dirección queda guardada en la planta para la próxima tarea
+  if (t.direccion && !planta.direccion) { planta.direccion = t.direccion; }
+  if (t.id) {
+    const nuevoEstado = $('tfEstado').value;
+    const orig = DB.agenda.find(x => x.id === t.id);
+    if (!orig) { cerrarFormTarea(); toast('Esa tarea ya no existe'); return; }
+    // solo lo que se edita en el formulario: el historial, los registros hechos y un
+    // estado que marcó el operario mientras el formulario estaba abierto se conservan
+    ['plantaId', 'plantaNombre', 'tipo', 'fecha', 'hora', 'duracion', 'operario', 'ubicacion', 'direccion', 'detalle', 'orden', 'sectores', 'prioridad']
+      .forEach(k => { orig[k] = t[k]; });
+    if (nuevoEstado !== tfEstadoInicial && nuevoEstado !== orig.estado) cambiarEstado(orig, nuevoEstado, { desdeOficina: true, quien: 'Oficina' });
+    guardarTareaLocal(orig);
+    toast('Tarea actualizada');
+  } else {
+    const rep = $('tfRep').value;
+    const veces = rep ? Math.max(2, Math.min(26, Number($('tfVeces').value) || 2)) : 1;
+    const ahora = hoyISO();
+    for (let k = 0; k < veces; k++) {
+      let fecha = t.fecha;
+      if (k && rep === 'mes') {
+        const d0 = diaDe(t.fecha);
+        const ultimo = new Date(d0.getFullYear(), d0.getMonth() + k + 1, 0).getDate();
+        fecha = diaISO(new Date(d0.getFullYear(), d0.getMonth() + k, Math.min(d0.getDate(), ultimo)));
+      }
+      else if (k) fecha = sumarDias(t.fecha, Number(rep) * k);
+      const n = Object.assign({}, t, { id: nuevoIdTarea(), fecha, creada: ahora, estado: 'pendiente', estadoAt: ahora,
+        historial: [{ estado: 'pendiente', cuando: ahora, quien: 'Oficina', nota: '' }], vinculos: [], sectores: (t.sectores || []).slice() });
+      guardarTareaLocal(n);
+    }
+    toast(veces > 1 ? `Se crearon ${veces} tareas` : 'Tarea creada');
+  }
+  cerrarFormTarea();
+  renderOficina();
+}
+function eliminarTarea() {
+  const t = tfActual; if (!t || !t.id) return;
+  confirmar('¿Eliminar esta tarea?', `${t.plantaNombre} · ${tipoTarea(t.tipo).n} · ${fDia(t.fecha)}. Desaparece también de la lista del operario.`, () => {
+    const orig = DB.agenda.find(x => x.id === t.id);
+    if (!orig) return;
+    if (orig.ejemplo) DB.agenda = DB.agenda.filter(x => x.id !== t.id);
+    else { orig.borrada = true; guardarTareaLocal(orig); }
+    persistir();
+    cerrarFormTarea(); renderOficina(); toast('Tarea eliminada');
+  }, 'Eliminar');
+}
+
+// ---------- tareas de ejemplo (para la presentación; nunca se suben) ----------
+function generarEjemploAgenda() {
+  const ops = DB.operarios.length ? DB.operarios.slice(0, 4) : ['Operario 1', 'Operario 2'];
+  const plantas = DB.plantas.slice(0, 6);
+  if (!plantas.length) { toast('Primero cargá plantas en Ajustes'); return; }
+  const rnd = rnd32(42);
+  const hoy = diaISO();
+  const lunes = lunesISO(hoy);
+  const tipos = ['desrat', 'desrat', 'desrat', 'orden', 'uv', 'des', 'jaulas'];
+  const detalles = ['', '', 'Avisar en portería al llegar.', 'Revisar especialmente el sector de carga.', 'Pedido de Calidad: presencia de moscas.', ''];
+  const ahora = hoyISO();
+  for (let d = -7; d < 12; d++) {
+    const fecha = sumarDias(lunes, d);
+    if ([0, 6].includes(diaDe(fecha).getDay())) continue;
+    ops.forEach((op, oi) => {
+      const n = 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const p = plantas[Math.floor(rnd() * plantas.length)];
+        let estado = 'pendiente';
+        if (fecha < hoy) estado = rnd() < 0.86 ? 'finalizada' : (rnd() < 0.5 ? 'cancelada' : 'pendiente');
+        else if (fecha === hoy) estado = k === 0 ? 'finalizada' : (k === 1 ? 'en_curso' : 'pendiente');
+        DB.agenda.push({
+          id: 'ej-' + fecha + '-' + oi + '-' + k, ejemplo: true, plantaId: p.id, plantaNombre: p.nombre,
+          tipo: tipos[Math.floor(rnd() * tipos.length)], fecha, hora: String(8 + k * 2).padStart(2, '0') + ':00',
+          duracion: [60, 90, 120, 180][Math.floor(rnd() * 4)], operario: oi === ops.length - 1 && rnd() < 0.15 ? '' : op,
+          prioridad: rnd() < 0.18 ? 'alta' : (rnd() < 0.3 ? 'baja' : 'media'), orden: k + 1,
+          detalle: detalles[Math.floor(rnd() * detalles.length)], sectores: [], ubicacion: '', direccion: p.direccion || '',
+          estado, estadoAt: ahora, historial: [{ estado, cuando: ahora, quien: 'Ejemplo', nota: '' }], vinculos: [],
+        });
+      }
+    });
+  }
+  persistir();
+  renderOficina();
+}
+function quitarEjemploAgenda() {
+  DB.agenda = DB.agenda.filter(t => !t.ejemplo);
+  persistir();
+  renderOficina();
+}
+
+/* ============ app del operario: tus tareas de hoy ============ */
+let tareaActiva = null;   // id de la tarea programada que el operario está haciendo
+function misTareas() {
+  const hoy = diaISO();
+  return tareasVivas().filter(t => t.operario === operario && (t.fecha === hoy || atrasada(t))).sort(ordenTareas);
+}
+function elegirOperario(n) {
+  operario = n; $('whoName').textContent = n; $('whoBadge').style.display = 'flex';
+  tareaActiva = null;
+  if (misTareas().length) { renderMisTareas(); go('scr-mistareas'); }
+  else irAPlantas();
+  bajarAgenda().then(() => {
+    const actual = (document.querySelector('.screen.on') || {}).id;
+    if (actual === 'scr-planta' && misTareas().length) { renderMisTareas(); go('scr-mistareas'); }
+    else refrescarAgendaVistas();
+  });
+}
+function renderAccesoMisTareas() {
+  const box = $('plantaMisTareas'); if (!box) return;
+  const n = operario ? misTareas().filter(abierta).length : 0;
+  box.innerHTML = n ? `<button class="big-btn" onclick="renderMisTareas(); go('scr-mistareas')"><span class="icon">✓</span><span><span class="t">Tus tareas de hoy</span><br><span class="s">${n} ${n === 1 ? 'tarea programada' : 'tareas programadas'} por la oficina</span></span><span class="arrow">›</span></button>` : '';
+}
+function renderMisTareas() {
+  const ts = misTareas();
+  const hoy = diaISO();
+  $('mtEyebrow').textContent = (operario || '') + ' · ' + fDia(hoy, true);
+  const hechas = ts.filter(t => t.fecha === hoy && t.estado === 'finalizada').length;
+  const deHoy = ts.filter(t => t.fecha === hoy).length;
+  $('mtLead').textContent = deHoy ? `${deHoy} ${deHoy === 1 ? 'tarea' : 'tareas'} en el orden del recorrido · ${hechas} finalizada${hechas === 1 ? '' : 's'}.` : 'No tenés tareas para hoy.';
+  const item = (t, i) => {
+    const tp = tipoTarea(t.tipo);
+    const cerrada = !abierta(t);
+    return `<button class="mt-item ${cerrada ? 'cerrada' : ''}" onclick="abrirMtSheet('${esc(t.id)}')">
+      <span class="mt-n">${cerrada && t.estado === 'finalizada' ? '✓' : esc(t.orden || i + 1)}</span>
+      <span style="min-width:0"><span class="t">${esc(t.plantaNombre)}</span><br><span class="s">${tp.i} ${esc(tp.n)}${ubicacionTarea(t) ? ' · ' + esc(ubicacionTarea(t)) : ''}${t.hora ? ' · ' + esc(t.hora) : ''}</span></span>
+      <span class="der">${pillEstado(t)}${t.prioridad === 'alta' ? prioHtml('alta') : ''}</span></button>`;
+  };
+  const atr = ts.filter(t => t.fecha < hoy);
+  const deHoyTs = ts.filter(t => t.fecha === hoy);
+  let h = deHoyTs.map(item).join('') + botonRecorridoOperario();
+  if (atr.length) h += `<div class="section-title"><h2>Pendientes de días anteriores</h2><span>${atr.length}</span></div>` + atr.map(item).join('');
+  if (!ts.length) h = '<p class="lead">La oficina no te asignó tareas para hoy. Podés elegir la planta y la tarea como siempre.</p>';
+  $('mtLista').innerHTML = h;
+}
+function abrirMtSheet(id) {
+  const t = DB.agenda.find(x => x.id === id); if (!t) return;
+  const tp = tipoTarea(t.tipo);
+  $('mtSheetEyebrow').textContent = fDia(t.fecha, true) + (t.hora ? ' · ' + t.hora : '');
+  $('mtSheetTit').textContent = tp.n + ' · ' + t.plantaNombre;
+  const fila = (k, v) => v ? `<div class="mt-dato"><span class="k">${k}</span><span>${v}</span></div>` : '';
+  const dir = t.direccion || ((plantaDeTarea(t) || {}).direccion || '');
+  let h = fila('Planta', esc(t.plantaNombre))
+    + fila('Dirección', dir ? `${esc(dir)}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}" target="_blank" rel="noopener" style="color:var(--accent); font-weight:650">Cómo llegar ›</a>` : '')
+    + fila('Dónde', esc(ubicacionTarea(t)))
+    + fila('Tarea', `${tp.i} ${esc(tp.n)}`)
+    + fila('Tiempo', esc(fDuracion(t.duracion || 60)))
+    + fila('Prioridad', prioHtml(t.prioridad))
+    + fila('Detalle', esc(t.detalle).replace(/\n/g, '<br>'))
+    + fila('Estado', pillEstado(t));
+  if ((t.vinculos || []).length) h += fila('Hecho', t.vinculos.map(v => esc(v.resumen || v.clase)).join('<br>'));
+  $('mtSheetCuerpo').innerHTML = h;
+  const acc = $('mtSheetAcc'); acc.innerHTML = '';
+  const boton = (txt, clase, fn) => { const b = document.createElement('button'); b.className = clase; b.textContent = txt; b.onclick = fn; acc.appendChild(b); };
+  if (t.estado === 'pendiente') {
+    boton('Empezar la tarea', 'primary', () => { cambiarEstado(t, 'en_curso', { quien: operario }); cerrarMtSheet(); abrirFormularioDeTarea(t); });
+  } else if (t.estado === 'en_curso') {
+    if (t.tipo !== 'otro') boton('Ir al formulario', 'primary', () => { cerrarMtSheet(); abrirFormularioDeTarea(t); });
+    boton('Marcar como finalizada', t.tipo === 'otro' ? 'primary' : 'ghost', () => { finalizarTarea(t); cerrarMtSheet(); });
+  }
+  if (abierta(t)) boton('No se pudo hacer', 'ghost', () => {
+    cerrarMtSheet();
+    pedirTexto('¿Por qué no se pudo hacer?', 'Lo ve la oficina en el panel.', 'Ej.: planta cerrada, no nos dejaron entrar, falta de producto', nota => {
+      cambiarEstado(t, 'cancelada', { quien: operario, nota });
+      if (tareaActiva === t.id) tareaActiva = null;
+      renderMisTareas(); toast('La oficina va a ver que no se pudo hacer');
+    }, 'Marcar que no se pudo');
+  });
+  boton('Cerrar', 'ghost', cerrarMtSheet);
+  $('mtVeil').classList.add('on');
+}
+function cerrarMtSheet() { $('mtVeil').classList.remove('on'); }
+function finalizarTarea(t) {
+  cambiarEstado(t, 'finalizada', { quien: operario });
+  if (tareaActiva === t.id) tareaActiva = null;
+  if ($('scr-mistareas').classList.contains('on')) renderMisTareas();
+  toast('Tarea finalizada ✓');
+}
+// Abre el formulario de siempre, con la planta de la tarea ya elegida.
+function abrirFormularioDeTarea(t) {
+  const p = plantaDeTarea(t);
+  if (!p) { toast('La planta de esta tarea no está cargada en la app'); renderMisTareas(); return; }
+  tareaActiva = t.id;
+  plantaActual = p;
+  renderMenu();
+  const modelo = modeloPara(p.nombre);
+  if (t.tipo === 'desrat') { renderSectores(); go('scr-sector'); }
+  else if (t.tipo === 'orden') {
+    abrirOrden();
+    document.querySelectorAll('#chipsSector .chip').forEach(c => { if ((t.sectores || []).includes(c.dataset.v)) c.classList.add('on'); });
+  }
+  else if (t.tipo === 'uv' && modelo.monitoreoUV) abrirMonitoreoUV();
+  else if (t.tipo === 'des' && modelo.desinsectacion) abrirDesinsectacion();
+  else if (t.tipo === 'jaulas' && (modelo.palomas || sectorJaulasDe(p))) abrirJaulas();
+  else go('scr-menu');
+}
+function tipoCoincide(t, clase, obj) {
+  if (t.tipo === 'desrat') return clase === 'registro' && obj.tipoTarea !== 'jaulas';
+  if (t.tipo === 'jaulas') return (clase === 'registro' && obj.tipoTarea === 'jaulas') || clase === 'palomas';
+  return { orden: 'orden', uv: 'monitoreo', des: 'desinsectacion' }[t.tipo] === clase || t.tipo === 'otro';
+}
+// Después de guardar cualquier formulario: lo vincula a la tarea programada.
+function tareaEnListo(obj, tipo) {
+  const box = $('listoTarea'); if (!box) return;
+  box.innerHTML = ''; box.hidden = true;
+  if (!operario || !DB.agenda) return;
+  let t = tareaActiva ? DB.agenda.find(x => x.id === tareaActiva) : null;
+  if (t && (!abierta(t) || t.plantaId !== obj.plantaId)) t = null;   // otra planta: no es de esta tarea
+  let sugerida = false;
+  if (!t) {
+    t = misTareas().find(x => abierta(x) && plantaDeTarea(x) && plantaDeTarea(x).id === obj.plantaId && tipoCoincide(x, tipo, obj));
+    sugerida = !!t;
+  }
+  if (!t) return;
+  if (!sugerida) vincularRegistro(t, tipo, obj);
+  const tp = tipoTarea(t.tipo);
+  box.hidden = false;
+  box.innerHTML = `<div class="alert suave" style="flex-direction:column; gap:10px">
+    <span><b style="color:var(--ink)">Tarea programada:</b> ${esc(tp.n)} · ${esc(t.plantaNombre)}${ubicacionTarea(t) ? ' · ' + esc(ubicacionTarea(t)) : ''}</span>
+    <span>${sugerida ? '¿Esto que guardaste corresponde a esta tarea?' : (t.tipo === 'desrat' ? 'Si te quedan sectores por recorrer, seguí con la tarea en curso. Si ya terminaste, finalizala.' : '¿Terminaste la tarea?')}</span>
+    <div style="display:flex; gap:8px; flex-wrap:wrap" id="listoTareaAcc"></div></div>`;
+  const acc = $('listoTareaAcc');
+  const b1 = document.createElement('button'); b1.className = 'mini-btn'; b1.style.cssText = 'background:var(--accent); color:var(--accent-ink); border-color:var(--accent)';
+  b1.textContent = sugerida ? 'Sí, y está finalizada' : 'Finalizar la tarea';
+  b1.onclick = () => { if (sugerida) vincularRegistro(t, tipo, obj); finalizarTarea(t); renderMisTareas(); go('scr-mistareas'); };
+  const b2 = document.createElement('button'); b2.className = 'mini-btn';
+  b2.textContent = sugerida ? 'No' : 'Sigue en curso';
+  b2.onclick = () => { box.hidden = true; if (!sugerida) { renderMisTareas(); go('scr-mistareas'); } };
+  acc.append(b1, b2);
+}
+function avisoTareaActiva(av) {
+  const t = tareaActiva ? DB.agenda.find(x => x.id === tareaActiva) : null;
+  if (!t || !plantaActual || plantaDeTarea(t) !== plantaActual) return;
+  const div = document.createElement('div');
+  div.className = 'alert suave';
+  div.innerHTML = `<span>✓</span><span><b style="color:var(--ink)">Tarea programada en curso:</b> ${esc(tipoTarea(t.tipo).n)}${ubicacionTarea(t) ? ' · ' + esc(ubicacionTarea(t)) : ''}</span>`;
+  const b = document.createElement('button'); b.className = 'mini-btn'; b.style.cssText = 'flex:none; margin-left:auto'; b.textContent = 'Mis tareas';
+  b.onclick = () => { renderMisTareas(); go('scr-mistareas'); };
+  div.appendChild(b);
+  av.appendChild(div);
+}
+
+/* ============ optimizador de rutas (fase 2) ============ */
+// Con la ubicación de cada planta y de la base, reparte las tareas de una
+// jornada entre los operarios elegidos respetando las horas de trabajo de cada
+// uno, y ordena cada recorrido para hacer menos kilómetros. Las distancias se
+// estiman en línea recta + 30% (los caminos no son rectos), sin servicios
+// externos: alcanza para comparar y repartir.
+const RT_COLORES = ['var(--rt-1)', 'var(--rt-2)', 'var(--rt-3)', 'var(--rt-4)', 'var(--rt-5)', 'var(--rt-6)'];
+const RT_VUELTA = 1.3;
+const ESTRATEGIAS = [
+  { k: 'parejo', n: 'Repartir parejo', d: 'Cada operario termina con una carga parecida (trabajo + viaje), sin pasarse de sus horas.' },
+  { k: 'km', n: 'Menos kilómetros', d: 'Junta las plantas cercanas en el mismo recorrido. La carga puede quedar más despareja.' },
+  { k: 'respetar', n: 'Respetar lo asignado', d: 'Cada tarea sigue con su operario; solo se ordena el recorrido. Las que no tienen operario se reparten parejo.' },
+];
+
+function rutasCfg() {
+  if (!DB.config.rutas) DB.config.rutas = {};
+  const c = DB.config.rutas;
+  if (!c.base) c.base = { direccion: '', lat: null, lng: null };
+  if (!c.capacidad) c.capacidad = {};
+  if (!c.velocidad) c.velocidad = 60;
+  if (!c.inicio) c.inicio = '08:00';
+  return c;
+}
+function guardarRutasCfg() {
+  if (!DB.sync.cfg.rutas) DB.sync.cfg.rutas = { h: '-' };   // clave nueva: que se suba la primera vez
+  persistir();
+}
+const capacidadDe = n => Number(rutasCfg().capacidad[n]) || 8;
+const posDe = o => (o && typeof o.lat === 'number' && typeof o.lng === 'number') ? { lat: o.lat, lng: o.lng } : null;
+const posBase = () => posDe(rutasCfg().base);
+function leerCoords(txt) {
+  txt = String(txt || '').trim();
+  if (!txt) return null;
+  const m = txt.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || txt.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)
+    || txt.match(/[?&](?:q|query|ll|destination|center)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)
+    || txt.match(/^\(?\s*(-?\d{1,2}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)\s*\)?$/);
+  if (!m) return null;
+  const lat = Number(m[1]), lng = Number(m[2]);
+  if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) return null;
+  return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+}
+function kmEntre(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h)) * RT_VUELTA;
+}
+const minViaje = (a, b) => (a && b) ? kmEntre(a, b) / rutasCfg().velocidad * 60 : 0;
+const kmTramo = (a, b) => (a && b) ? kmEntre(a, b) : 0;
+// minutos de viaje del recorrido completo: base → paradas → base
+function viajeRuta(base, ps) {
+  let m = 0, prev = base;
+  ps.forEach(p => { m += prev ? minViaje(prev, p.pos) : 0; prev = p.pos; });
+  return m + (base && ps.length ? minViaje(prev, base) : 0);
+}
+function mejorInsercion(base, ps, g) {
+  const antes = viajeRuta(base, ps);
+  let mejor = { i: ps.length, delta: Infinity };
+  for (let i = 0; i <= ps.length; i++) {
+    const delta = viajeRuta(base, ps.slice(0, i).concat([g], ps.slice(i))) - antes;
+    if (delta < mejor.delta - 1e-9) mejor = { i, delta };
+  }
+  return mejor;
+}
+function dosOpt(base, ps) {
+  let mejor = ps.slice(), costo = viajeRuta(base, mejor), mejora = true, vueltas = 0;
+  while (mejora && vueltas++ < 50) {
+    mejora = false;
+    for (let i = 0; i < mejor.length - 1; i++) for (let k = i + 1; k < mejor.length; k++) {
+      const n = mejor.slice(0, i).concat(mejor.slice(i, k + 1).reverse(), mejor.slice(k + 1));
+      const c = viajeRuta(base, n);
+      if (c < costo - 0.01) { mejor = n; costo = c; mejora = true; }
+    }
+  }
+  return mejor;
+}
+const rangoPrio = p => p === 'alta' ? 0 : (p === 'baja' ? 2 : 1);
+function minAHora(min) { min = Math.round(min); return String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
+function horaAMin(h) { const [a, b] = String(h || '08:00').split(':').map(Number); return (a || 0) * 60 + (b || 0); }
+
+// "Repartir parejo": si un operario quedó mucho más cargado que otro y tiene
+// varias tareas en la misma planta, pasa alguna al menos cargado (aunque los
+// dos vayan a esa planta), mientras eso baje la carga del más cargado.
+function balancearRutas(base, rutas) {
+  const carga = r => r.trabajo + viajeRuta(base, r.paradas);
+  const dur = t => Number(t.duracion) || 60;
+  for (let vuelta = 0; vuelta < 40; vuelta++) {
+    const orden = rutas.slice().sort((a, b) => carga(b) - carga(a));
+    const alta = orden[0], baja = orden[orden.length - 1];
+    if (alta === baja) return;
+    const antes = carga(alta);
+    let mejor = null;
+    alta.paradas.forEach(g => {
+      if (g.fijo || g.tareas.length < 2) return;
+      g.tareas.forEach(t => {
+        const nueva = { planta: g.planta, pos: g.pos, tareas: [t], dur: dur(t), prio: rangoPrio(t.prioridad), fijo: null };
+        const ya = baja.paradas.find(x => x.planta.id === g.planta.id);
+        const delta = ya ? 0 : mejorInsercion(base, baja.paradas, nueva).delta;
+        const nuevaBaja = carga(baja) + dur(t) + delta;
+        const max = Math.max(antes - dur(t), nuevaBaja);
+        if (nuevaBaja <= baja.cap && max < antes - 30 && (!mejor || max < mejor.max)) mejor = { g, t, nueva, ya, max };
+      });
+    });
+    if (!mejor) return;
+    const { g, t, nueva, ya } = mejor;
+    g.tareas = g.tareas.filter(x => x !== t); g.dur -= dur(t); alta.trabajo -= dur(t);
+    if (ya) { ya.tareas.push(t); ya.dur += dur(t); }
+    else baja.paradas.splice(mejorInsercion(base, baja.paradas, nueva).i, 0, nueva);
+    baja.trabajo += dur(t);
+  }
+}
+function optimizarRutas(tareas, ops, estrategia) {
+  const base = posBase();
+  const rutas = ops.map(n => ({ op: n, cap: capacidadDe(n) * 60, paradas: [], trabajo: 0 }));
+  const sinUbic = [], sinLugar = [], enCursoFuera = [];
+  const grupos = new Map();
+  const grupoNuevo = (t, p, fijo) => ({ planta: p, pos: posDe(p), tareas: [t], dur: Number(t.duracion) || 60, prio: rangoPrio(t.prioridad), fijo });
+  tareas.forEach(t => {
+    const p = plantaDeTarea(t);
+    if (!posDe(p)) { sinUbic.push(t); return; }
+    // en curso: el operario ya está trabajando en ella, no se le saca
+    if (t.estado === 'en_curso' && t.operario && !ops.includes(t.operario)) { enCursoFuera.push(t); return; }
+    const fijo = (estrategia === 'respetar' || t.estado === 'en_curso') && t.operario && ops.includes(t.operario) ? t.operario : null;
+    const k = p.id + '|' + (fijo || '');
+    const g = grupos.get(k);
+    if (g) { g.tareas.push(t); g.dur += Number(t.duracion) || 60; g.prio = Math.min(g.prio, rangoPrio(t.prioridad)); }
+    else grupos.set(k, grupoNuevo(t, p, fijo));
+  });
+  const cola = [...grupos.values()].sort((a, b) => (a.fijo ? 0 : 1) - (b.fijo ? 0 : 1) || a.prio - b.prio || b.dur - a.dur);
+  const porRuta = estrategia === 'km' ? 'km' : 'parejo';
+  while (cola.length) {
+    const g = cola.shift();
+    let mejor = null;
+    rutas.forEach(r => {
+      if (g.fijo && r.op !== g.fijo) return;
+      const ins = mejorInsercion(base, r.paradas, g);
+      const total = r.trabajo + g.dur + viajeRuta(base, r.paradas) + ins.delta;
+      if (total > r.cap && !g.fijo) return;
+      const s = porRuta === 'km' ? [Math.round(ins.delta), total / r.cap] : [total / r.cap, ins.delta];
+      if (!mejor || s[0] < mejor.s[0] - 1e-9 || (Math.abs(s[0] - mejor.s[0]) < 1e-9 && s[1] < mejor.s[1])) mejor = { r, ins, s };
+    });
+    if (mejor) { mejor.r.paradas.splice(mejor.ins.i, 0, g); mejor.r.trabajo += g.dur; }
+    else if (g.tareas.length > 1) cola.unshift(...g.tareas.map(t => grupoNuevo(t, g.planta, null)));
+    else sinLugar.push(...g.tareas);
+  }
+  if (estrategia !== 'km') balancearRutas(base, rutas);
+  const inicio = horaAMin(rutasCfg().inicio);
+  rutas.forEach((r, i) => {
+    r.color = RT_COLORES[i % RT_COLORES.length];
+    r.paradas = dosOpt(base, r.paradas);
+    let t = inicio, prev = base, km = 0;
+    r.paradas.forEach(p => {
+      p.viaje = prev ? minViaje(prev, p.pos) : 0; km += prev ? kmTramo(prev, p.pos) : 0;
+      t += p.viaje; p.llegada = t;
+      p.tareas.sort((a, b) => rangoPrio(a.prioridad) - rangoPrio(b.prioridad) || String(a.hora || '').localeCompare(String(b.hora || '')));
+      p.horas = p.tareas.map(x => { const h = t; t += Number(x.duracion) || 60; return h; });
+      prev = p.pos;
+    });
+    const vuelta = base && r.paradas.length ? minViaje(prev, base) : 0;
+    km += base && r.paradas.length ? kmTramo(prev, base) : 0;
+    r.km = km; r.viaje = viajeRuta(base, r.paradas); r.total = r.trabajo + r.viaje;
+    r.fin = t + vuelta; r.vuelta = vuelta;
+  });
+  return { rutas, sinUbic, sinLugar, enCursoFuera, base };
+}
+
+// ---------- estado de la vista ----------
+let rut = { fecha: null, estrategia: 'parejo', ops: null, atrasadas: true, excluidas: new Set(), resultado: null, horarios: true };
+function tareasParaRutas() {
+  const f = rut.fecha;
+  return tareasVivas().filter(t => abierta(t) && (t.fecha === f || (rut.atrasadas && t.fecha < f && t.fecha < diaISO())))
+    .filter(t => !ofi.planta || t.plantaId === ofi.planta).sort(ordenTareas);
+}
+function renderOfiRutas(el) {
+  if (!rut.fecha) rut.fecha = diaISO();
+  if (!rut.ops) rut.ops = new Set(DB.operarios);
+  const cfg = rutasCfg();
+  const ts = tareasParaRutas();
+  const plantasSinUbic = [...new Set(ts.map(t => plantaDeTarea(t)).filter(p => p && !posDe(p)))];
+  const sinBase = !posBase();
+  let h = '';
+  if (sinBase || plantasSinUbic.length)
+    h += `<div class="of-aviso mal"><span>!</span><span>${sinBase ? 'Falta la ubicación de la base (de dónde salen los operarios). ' : ''}${plantasSinUbic.length ? `Faltan ubicaciones de ${plantasSinUbic.length} ${plantasSinUbic.length === 1 ? 'planta' : 'plantas'}: ${plantasSinUbic.map(p => esc(p.nombre)).join(', ')}. Sin ubicación esas tareas no entran en el cálculo.` : ''}</span><button class="mini-btn" onclick="abrirUbicaciones()">Cargar ubicaciones</button></div>`;
+  h += `<div class="rt-pasos">
+    <section class="of-card rt-paso"><h3><span class="n">1</span>Jornada y estrategia</h3>
+      <div class="rt-campos" style="margin-top:12px">
+        <div><label for="rtFecha">Jornada</label><input type="date" id="rtFecha" value="${esc(rut.fecha)}" onchange="rut.fecha=this.value; rut.resultado=null; renderOficina()"></div>
+        <div><label for="rtInicio">Salen a las</label><input type="time" id="rtInicio" value="${esc(cfg.inicio)}" onchange="rutasCfg().inicio=this.value||'08:00'; guardarRutasCfg(); rut.resultado=null; renderOficina()"></div>
+        <button class="mini-btn" onclick="abrirUbicaciones()">Ubicaciones y velocidad</button>
+      </div>
+      <div class="rt-estr" role="radiogroup" aria-label="Estrategia">${ESTRATEGIAS.map(e => `<button role="radio" aria-checked="${rut.estrategia === e.k}" class="${rut.estrategia === e.k ? 'on' : ''}" onclick="rut.estrategia='${e.k}'; rut.resultado=null; renderOficina()"><i></i><span><b>${e.n}</b><span>${e.d}</span></span></button>`).join('')}</div>
+    </section>
+    <section class="of-card rt-paso"><h3><span class="n">2</span>Operarios y horas de trabajo</h3>
+      <p class="sub">Las horas incluyen el viaje. Se guardan para la próxima vez.</p>
+      <div class="rt-lista">${DB.operarios.map(n => `<label class="rt-check"><input type="checkbox" ${rut.ops.has(n) ? 'checked' : ''} onchange="this.checked ? rut.ops.add(${esc(JSON.stringify(n))}) : rut.ops.delete(${esc(JSON.stringify(n))}); rut.resultado=null; renderOficina()">
+        <span class="nom">${esc(n)}</span><span class="cap"><input type="number" min="1" max="14" step="0.5" value="${capacidadDe(n)}" aria-label="Horas de ${esc(n)}" onclick="event.stopPropagation()" onchange="rutasCfg().capacidad[${esc(JSON.stringify(n))}]=Math.max(1, Math.min(14, Number(this.value)||8)); guardarRutasCfg(); rut.resultado=null; renderOficina()"> h</span></label>`).join('') || '<p class="of-vacio">No hay operarios cargados.</p>'}</div>
+    </section>
+    <section class="of-card rt-paso ancho"><h3><span class="n">3</span>Tareas a considerar</h3>
+      <p class="sub">${ts.length ? `Pendientes y en curso del ${esc(fDia(rut.fecha, true))}${rut.atrasadas ? ', más las atrasadas' : ''}. Destildá las que no quieras mover.` : 'No hay tareas abiertas para esa jornada.'}</p>
+      <label class="rt-check" style="border-bottom:none"><input type="checkbox" ${rut.atrasadas ? 'checked' : ''} onchange="rut.atrasadas=this.checked; rut.resultado=null; renderOficina()"><span class="nom">Sumar las tareas atrasadas de días anteriores (pasan a esta jornada)</span></label>
+      <div class="rt-lista">${ts.map(t => {
+        const p = plantaDeTarea(t); const tp = tipoTarea(t.tipo);
+        return `<label class="rt-check"><input type="checkbox" ${rut.excluidas.has(t.id) ? '' : 'checked'} onchange="this.checked ? rut.excluidas.delete('${esc(t.id)}') : rut.excluidas.add('${esc(t.id)}'); rut.resultado=null; renderRutasBotones(); renderRutasResultado()">
+          <span class="nom">${esc(t.plantaNombre)} · ${tp.i} ${esc(tp.n)}<small>${t.fecha !== rut.fecha ? 'Atrasada del ' + esc(fDia(t.fecha)) + ' · ' : ''}${esc(fDuracion(t.duracion || 60))} · ${esc(t.operario || 'sin asignar')}${t.prioridad === 'alta' ? ' · prioridad alta' : ''}</small></span>
+          ${posDe(p) ? '' : '<span class="falta">sin ubicación</span>'}</label>`;
+      }).join('')}</div>
+    </section></div>
+    <div class="rt-acc" id="rtBotones"></div>
+    <div id="rtResultado"></div>`;
+  el.innerHTML = h;
+  renderRutasBotones();
+  renderRutasResultado();
+}
+function renderRutasBotones() {
+  const n = tareasParaRutas().filter(t => !rut.excluidas.has(t.id)).length;
+  const box = $('rtBotones'); if (!box) return;
+  box.innerHTML = `<button class="primary" ${n && rut.ops.size ? '' : 'disabled style="opacity:.5"'} onclick="calcularRutas()">Calcular recorridos</button>
+    <span style="color:var(--ink-2); font-size:14.5px">${n} ${n === 1 ? 'tarea' : 'tareas'} · ${rut.ops.size} ${rut.ops.size === 1 ? 'operario' : 'operarios'}</span>`;
+}
+function calcularRutas() {
+  const ts = tareasParaRutas().filter(t => !rut.excluidas.has(t.id));
+  const ops = DB.operarios.filter(n => rut.ops.has(n));
+  if (!ts.length || !ops.length) return;
+  rut.resultado = Object.assign(optimizarRutas(ts, ops, rut.estrategia), { fecha: rut.fecha, estrategia: rut.estrategia });
+  renderRutasResultado();
+  const r = $('rtResultado'); if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function urlMapsRecorrido(paradas, base) {
+  const punto = x => x.pos ? `${x.pos.lat},${x.pos.lng}` : x.dir;
+  const pts = paradas.filter(x => x.pos || x.dir).map(punto).filter((x, i, a) => i === 0 || x !== a[i - 1]);
+  if (!pts.length) return '';
+  const destino = base ? `${base.lat},${base.lng}` : pts.pop();
+  let u = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(destino);
+  if (base) u += '&origin=' + encodeURIComponent(`${base.lat},${base.lng}`);
+  if (pts.length) u += '&waypoints=' + encodeURIComponent(pts.slice(0, 9).join('|'));
+  return u;
+}
+// cuántas paradas quedan afuera del link (Google Maps acepta 9 intermedias)
+function paradasFueraDeMaps(paradas, base) {
+  const n = paradas.filter(x => x.pos || x.dir).length;
+  return Math.max(0, n - (base ? 9 : 10));
+}
+function renderRutasResultado() {
+  const box = $('rtResultado'); if (!box) return;
+  const R = rut.resultado;
+  if (!R) { box.innerHTML = ''; return; }
+  const usadas = R.rutas.filter(r => r.paradas.length);
+  const nAsig = usadas.reduce((a, r) => a + r.paradas.reduce((b, p) => b + p.tareas.length, 0), 0);
+  const kmTot = usadas.reduce((a, r) => a + r.km, 0);
+  let h = `<section class="rt-res"><div class="rt-res-tit"><div><h2>Recorridos propuestos · ${esc(fDia(R.fecha, true))}</h2>
+    <p>${nAsig} ${nAsig === 1 ? 'tarea repartida' : 'tareas repartidas'} en ${usadas.length} ${usadas.length === 1 ? 'recorrido' : 'recorridos'} · ${Math.round(kmTot)} km estimados en total · ${esc(ESTRATEGIAS.find(e => e.k === R.estrategia).n)}</p></div></div>`;
+  if (R.sinLugar.length || R.sinUbic.length) {
+    h += `<div class="of-aviso mal" style="align-items:flex-start"><span>!</span><span>`;
+    if (R.sinLugar.length) h += `<b>${R.sinLugar.length} ${R.sinLugar.length === 1 ? 'tarea no entra' : 'tareas no entran'}</b> en las horas de ningún operario: ${R.sinLugar.map(t => esc(t.plantaNombre + ' · ' + tipoTarea(t.tipo).n)).join(', ')}. Quedan como están. `;
+    if (R.sinUbic.length) h += `<b>${R.sinUbic.length} sin ubicación</b>: ${R.sinUbic.map(t => esc(t.plantaNombre)).filter((x, i, a) => a.indexOf(x) === i).join(', ')}.`;
+    h += `</span></div>`;
+  }
+  if ((R.enCursoFuera || []).length)
+    h += `<div class="of-aviso"><span>i</span><span>${R.enCursoFuera.length === 1 ? 'Una tarea ya está' : R.enCursoFuera.length + ' tareas ya están'} en curso con un operario que no elegiste (${[...new Set(R.enCursoFuera.map(t => esc(t.operario)))].join(', ')}): ${R.enCursoFuera.length === 1 ? 'queda' : 'quedan'} como está${R.enCursoFuera.length === 1 ? '' : 'n'}.</span></div>`;
+  h += `<div class="of-grid" style="margin-bottom:16px">${ofCard('Mapa de los recorridos', 'Esquema con la ubicación de cada planta (sin calles). Cada color es un operario.', `<div class="rt-mapa">${svgRutas(R)}</div>`, true)}</div>`;
+  h += `<div class="rt-rutas">`;
+  R.rutas.forEach(r => {
+    const nT = r.paradas.reduce((b, p) => b + p.tareas.length, 0);
+    const p100 = Math.round(r.total / r.cap * 100);
+    const url = urlMapsRecorrido(r.paradas, R.base);
+    h += `<section class="of-card rt-ruta" style="--rc:${r.color}"><h3><span>${esc(r.op)}</span>${url ? `<a class="mini-btn" href="${esc(url)}" target="_blank" rel="noopener">Ver en Google Maps</a>` : ''}</h3>
+      ${paradasFueraDeMaps(r.paradas, R.base) ? `<p class="rt-nota" style="margin:0 0 6px">Google Maps abre hasta ${R.base ? 9 : 10} paradas: las últimas ${paradasFueraDeMaps(r.paradas, R.base)} hay que buscarlas aparte.</p>` : ''}
+      <p class="sub">${nT ? `${nT} ${nT === 1 ? 'tarea' : 'tareas'} · ${r.paradas.length} ${r.paradas.length === 1 ? 'parada' : 'paradas'} · ${Math.round(r.km)} km · ${fDuracion(Math.round(r.viaje / 5) * 5)} de viaje` : 'Sin tareas en esta jornada'}</p>
+      <div class="rt-carga ${r.total > r.cap ? 'pasada' : ''}"><span class="m"><b style="width:${Math.min(100, p100)}%"></b></span><span>${fDuracion(Math.round(r.total / 5) * 5)} de ${fDuracion(r.cap)}${r.total > r.cap ? ' ⚠' : ''}</span></div>`;
+    if (r.paradas.length) {
+      h += `<ol class="rt-paradas">`;
+      r.paradas.forEach((p, i) => {
+        h += `<li><span class="nro">${i + 1}</span><span class="hr">${minAHora(p.llegada)}</span><span><b>${esc(p.planta.nombre)}</b>${p.tareas.map(t => `<small>${tipoTarea(t.tipo).i} ${esc(tipoTarea(t.tipo).n)} · ${esc(fDuracion(t.duracion || 60))}${t.prioridad === 'alta' ? ' · ▲ alta' : ''}${t.operario && t.operario !== r.op ? ' · antes: ' + esc(t.operario) : ''}</small>`).join('')}${p.viaje ? `<small>${fDuracion(Math.max(5, Math.round(p.viaje / 5) * 5))} de viaje</small>` : ''}</span></li>`;
+      });
+      if (R.base) h += `<li class="vuelta"><span></span><span class="hr">${minAHora(r.fin)}</span><span>Regreso a la base</span></li>`;
+      h += `</ol>`;
+    }
+    h += `</section>`;
+  });
+  h += `</div><div class="rt-acc"><button class="primary" onclick="aplicarRutas()">Aplicar este plan</button>
+    <label><input type="checkbox" ${rut.horarios ? 'checked' : ''} onchange="rut.horarios=this.checked"> Poner la hora estimada en cada tarea</label>
+    <button class="ghost" onclick="rut.resultado=null; renderRutasResultado()">Descartar</button></div>
+    <p class="rt-nota">Los tiempos de viaje son estimados: distancia en línea recta + 30% a ${rutasCfg().velocidad} km/h. Al aplicar, cada tarea queda con su operario, el día y el orden del recorrido; el operario la ve así en "Tus tareas de hoy".</p></section>`;
+  box.innerHTML = h;
+}
+function svgRutas(R) {
+  const pts = [];
+  if (R.base) pts.push(R.base);
+  R.rutas.forEach(r => r.paradas.forEach(p => pts.push(p.pos)));
+  if (!pts.length) return '<p class="of-vacio">Sin ubicaciones para dibujar.</p>';
+  const W = 720, H = 380, pad = 46;
+  const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
+  const k = Math.cos(lat0 * Math.PI / 180);
+  const xs = pts.map(p => p.lng * k), ys = pts.map(p => -p.lat);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const esc_ = Math.min((W - 2 * pad) / Math.max(1e-6, maxX - minX), (H - 2 * pad) / Math.max(1e-6, maxY - minY));
+  const ox = (W - (maxX - minX) * esc_) / 2, oy = (H - (maxY - minY) * esc_) / 2;
+  const P = p => ({ x: ox + (p.lng * k - minX) * esc_, y: oy + (-p.lat - minY) * esc_ });
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Esquema de los recorridos por operario">`;
+  const visitas = {};   // para separar paradas de distintos operarios en la misma planta
+  R.rutas.forEach((r, ri) => {
+    if (!r.paradas.length) return;
+    const cam = [R.base, ...r.paradas.map(p => p.pos), R.base].filter(Boolean).map(P);
+    s += `<polyline points="${cam.map(c => c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ')}" fill="none" stroke="${r.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+  });
+  const etiquetas = new Map();
+  R.rutas.forEach(r => r.paradas.forEach((p, i) => {
+    const c = P(p.pos); const key = p.planta.id;
+    const n = visitas[key] = (visitas[key] || 0) + 1;
+    const dx = (n - 1) * 14;
+    s += `<g data-tip="${esc(`${r.op} · parada ${i + 1} · ${p.planta.nombre} · llega ${minAHora(p.llegada)}`)}"><circle cx="${c.x + dx}" cy="${c.y}" r="10" fill="${r.color}" stroke="var(--surface)" stroke-width="2"/><text class="nro" x="${c.x + dx}" y="${c.y + 3.8}" text-anchor="middle">${i + 1}</text></g>`;
+    if (!etiquetas.has(key)) etiquetas.set(key, { c, nombre: p.planta.nombre });
+  }));
+  // etiquetas sin pisarse: si una choca con otra ya puesta, baja un renglón
+  const puestas = [];
+  const choca = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const ubicar = (x, y, texto, ancla) => {
+    const w = String(texto).length * 6.6 + 6, h = 15;
+    let caja = { x: ancla === 'end' ? x - w : (ancla === 'middle' ? x - w / 2 : x), y: y - 12, w, h };
+    for (let i = 0; i < 8 && puestas.some(o => choca(o, caja)); i++) { caja.y += 16; y += 16; }
+    puestas.push(caja);
+    return y;
+  };
+  if (R.base) {
+    const b = P(R.base);
+    const yb = ubicar(b.x, b.y + 25, 'Base', 'middle');
+    s += `<g data-tip="Base: salida y regreso"><rect x="${b.x - 9}" y="${b.y - 9}" width="18" height="18" rx="3" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/></g><text class="pl halo" x="${b.x}" y="${yb}" text-anchor="middle">Base</text>`;
+  }
+  etiquetas.forEach(({ c, nombre }) => {
+    const izq = c.x > W - 160;
+    const x = izq ? c.x - 16 : c.x + 16;
+    const y = ubicar(x, c.y - 12, nombre, izq ? 'end' : 'start');
+    s += `<text class="pl halo" x="${x}" y="${y}" text-anchor="${izq ? 'end' : 'start'}">${esc(nombre)}</text>`;
+  });
+  s += '</svg>';
+  const ley = R.rutas.filter(r => r.paradas.length).map(r => `<span><i style="background:${r.color}"></i>${esc(r.op)} <b>${r.paradas.length}</b> ${r.paradas.length === 1 ? 'parada' : 'paradas'}</span>`).join('');
+  return s + `<div class="of-ley">${ley}<span><i style="background:var(--ink); border-radius:2px"></i>Base</span></div>`;
+}
+function aplicarRutas() {
+  const R = rut.resultado; if (!R) return;
+  let n = 0;
+  R.rutas.forEach(r => {
+    let orden = 0;
+    r.paradas.forEach(p => p.tareas.forEach((t0, j) => {
+      const t = DB.agenda.find(x => x.id === t0.id);
+      if (!t || t.borrada || !abierta(t)) return;   // se finalizó o se borró después de calcular
+      orden++;
+      t.operario = r.op; t.fecha = R.fecha; t.orden = orden;
+      if (rut.horarios) t.hora = minAHora(p.horas[j]);
+      guardarTareaLocal(t); n++;
+    }));
+    // las demás tareas de este operario ese día (no entraron, no se tildaron o ya cerradas),
+    // después del recorrido para que no se repitan los números
+    const enPlan = new Set(); R.rutas.forEach(x => x.paradas.forEach(p => p.tareas.forEach(t => enPlan.add(t.id))));
+    tareasVivas().filter(t => t.operario === r.op && t.fecha === R.fecha && !enPlan.has(t.id))
+      .sort(ordenTareas).forEach(t => { t.orden = ++orden; guardarTareaLocal(t); });
+  });
+  const quedan = R.sinLugar.length + R.sinUbic.length;
+  rut.resultado = null;
+  toast(`Plan aplicado: ${n} ${n === 1 ? 'tarea actualizada' : 'tareas actualizadas'}${quedan ? ` · ${quedan} sin cambios` : ''}`);
+  ofi.semana = lunesISO(R.fecha);
+  irOficina('calendario');
+}
+
+// ---------- ubicaciones de base y plantas ----------
+function abrirUbicaciones() {
+  const cfg = rutasCfg();
+  const fila = (id, nombre, o) => `<div class="ub-fila" data-id="${esc(id)}">
+      <div class="cab"><span>${esc(nombre)}</span><span class="${posDe(o) ? 'ok' : 'no'}" id="ubEst-${esc(id)}">${posDe(o) ? '✓ ubicada' : 'sin ubicación'}</span></div>
+      <div class="dos"><input type="text" class="ub-dir" value="${esc(o.direccion || '')}" placeholder="Dirección (calle, número, localidad)" aria-label="Dirección de ${esc(nombre)}">
+      <input type="text" class="ub-coord" value="${posDe(o) ? o.lat + ', ' + o.lng : ''}" placeholder="Coordenadas: -34.60, -58.38" aria-label="Coordenadas de ${esc(nombre)}">
+      <button class="mini-btn" onclick="buscarUbicacion(this)">Buscar</button></div></div>`;
+  $('tfTit').textContent = 'Ubicaciones y velocidad';
+  $('tfCuerpo').innerHTML = `<p style="color:var(--ink-2); font-size:14.5px; margin-top:4px">Para calcular recorridos hace falta saber dónde está cada planta y de dónde salen los operarios.</p>
+    <div class="ub-ayuda"><b>Cómo cargar una ubicación:</b> escribí la dirección y tocá <b>Buscar</b>, o en Google Maps hacé clic derecho sobre el lugar, tocá las coordenadas (se copian) y pegalas acá. También sirve pegar el link largo de Google Maps.</div>
+    <div style="margin-top:8px">${fila('__base', 'Base (salida y regreso de los operarios)', cfg.base)}${DB.plantas.map(p => fila(p.id, p.nombre, p)).join('')}</div>
+    <div class="tf-grid"><div><label for="ubVel">Velocidad promedio en ruta</label><select id="ubVel">${[40, 50, 60, 70, 80].map(v => `<option value="${v}" ${v === cfg.velocidad ? 'selected' : ''}>${v} km/h</option>`).join('')}</select></div></div>
+    <p class="field-err" id="ubError" style="margin-top:12px"></p>
+    <div class="tf-acc"><button class="primary" onclick="guardarUbicaciones()">Guardar ubicaciones</button><button class="ghost" onclick="cerrarFormTarea()">Cancelar</button></div>`;
+  tfActual = { ubicaciones: true };
+  $('tfVeil').classList.add('on');
+}
+async function buscarUbicacion(btn) {
+  const fila = btn.closest('.ub-fila');
+  const dir = fila.querySelector('.ub-dir').value.trim();
+  const est = fila.querySelector('[id^="ubEst-"]');
+  if (!dir) { toast('Escribí la dirección primero'); return; }
+  if (!servicioUrl() || !pinSesion) { toast('Sin servicio: pegá las coordenadas desde Google Maps'); return; }
+  btn.disabled = true; btn.textContent = 'Buscando…';
+  try {
+    const j = await llamar({ accion: 'geocodificar', pin: pinSesion, direccion: dir });
+    if (j && j.ok) {
+      fila.querySelector('.ub-coord').value = j.lat + ', ' + j.lng;
+      est.className = 'ok'; est.textContent = '✓ ' + (j.direccion || 'encontrada');
+    } else toast((j && j.error && !/desconocid/i.test(j.error)) ? j.error : 'No se pudo buscar: pegá las coordenadas desde Google Maps');
+  } catch (e) { toast('Sin conexión: pegá las coordenadas desde Google Maps'); }
+  finally { btn.disabled = false; btn.textContent = 'Buscar'; }
+}
+function guardarUbicaciones() {
+  const cfg = rutasCfg();
+  const malas = [];
+  document.querySelectorAll('#tfCuerpo .ub-fila').forEach(f => {
+    const id = f.dataset.id;
+    const dir = f.querySelector('.ub-dir').value.trim();
+    const txt = f.querySelector('.ub-coord').value.trim();
+    const c = leerCoords(txt);
+    const nombre = f.querySelector('.cab span').textContent;
+    if (txt && !c) malas.push(nombre);
+    const o = id === '__base' ? cfg.base : DB.plantas.find(p => p.id === id);
+    if (!o) return;
+    o.direccion = dir;
+    if (c) { o.lat = c.lat; o.lng = c.lng; } else if (!txt) { delete o.lat; delete o.lng; }
+  });
+  if (malas.length) { const e = $('ubError'); e.textContent = 'No se entienden las coordenadas de: ' + malas.join(', ') + '. Tienen que verse así: -34.6037, -58.3816'; e.style.display = 'block'; return; }
+  cfg.velocidad = Number($('ubVel').value) || 60;
+  guardarRutasCfg();
+  cerrarFormTarea();
+  rut.resultado = null;
+  renderOficina();
+  toast('Ubicaciones guardadas');
+}
+
+/* ============ exportar ============ */
+function celdaCSV(v) {
+  let s = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;       // que Excel no lo tome como fórmula
+  return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function descargarCSV(nombre, filas) {
+  const txt = '﻿' + filas.map(f => f.map(celdaCSV).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function tareasDeLaLista() {
+  const q = normalizarTxt(ofi.busca || '');
+  let ts = ofi.estado === 'atrasadas' ? tareasVivas().filter(t => atrasada(t) && pasaFiltros(t)) : tareasDelPeriodo();
+  if (ofi.estado && ofi.estado !== 'atrasadas') ts = ts.filter(t => t.estado === ofi.estado);
+  if (q) ts = ts.filter(t => normalizarTxt([t.plantaNombre, ubicacionTarea(t), t.operario, t.detalle, tipoTarea(t.tipo).n, t.direccion].join(' ')).includes(q));
+  return ts.sort(ordenTareas);
+}
+function exportarTareas() {
+  const ts = tareasDeLaLista();
+  if (!ts.length) { toast('No hay tareas para exportar con estos filtros'); return; }
+  const cierre = t => (t.historial || []).slice().reverse().find(h => h.estado === t.estado) || {};
+  const filas = [['Fecha', 'Hora', 'Orden', 'Planta', 'Dirección', 'Tipo', 'Sectores', 'Ubicación', 'Operario', 'Prioridad', 'Duración (min)', 'Estado', 'Atrasada', 'Último cambio', 'Cambió', 'Nota', 'Registros hechos', 'Detalle']];
+  ts.forEach(t => {
+    const c = cierre(t);
+    filas.push([t.fecha, t.hora || '', t.orden || '', t.plantaNombre, t.direccion || ((plantaDeTarea(t) || {}).direccion || ''), tipoTarea(t.tipo).n,
+      (t.sectores || []).join(', '), t.ubicacion || '', t.operario || 'Sin asignar', (PRIORIDADES.find(p => p.k === t.prioridad) || PRIORIDADES[1]).n,
+      t.duracion || 60, estadoTarea(t.estado).n, atrasada(t) ? 'Sí' : '', c.cuando ? fFecha(c.cuando, true) : '', c.quien || '', c.nota || '',
+      (t.vinculos || []).map(v => v.resumen || v.clase).join(' | '), t.detalle || '']);
+  });
+  const [a, b] = rangoPeriodo();
+  const sufijo = ofi.estado === 'atrasadas' || ofi.periodo === 'todo' ? diaISO() : (a === b ? a : a + '_a_' + b);
+  descargarCSV(`tareas-${sufijo}.csv`, filas);
+  toast(`Exportadas ${ts.length} tareas`);
+}
+
+/* ============ operario: recorrido en el mapa ============ */
+function botonRecorridoOperario() {
+  const hoy = diaISO();
+  const ts = misTareas().filter(t => t.fecha === hoy && abierta(t));
+  const paradas = ts.map(t => { const p = plantaDeTarea(t); return { pos: posDe(p), dir: t.direccion || (p && p.direccion) || '' }; }).filter(x => x.pos || x.dir);
+  if (!paradas.length) return '';
+  // sin origen: Google Maps arranca desde donde está el celular
+  const punto = x => x.pos ? `${x.pos.lat},${x.pos.lng}` : x.dir;
+  const pts = paradas.map(punto).filter((x, i, a) => i === 0 || x !== a[i - 1]);
+  const destino = pts.pop();
+  let u = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(destino);
+  if (pts.length) u += '&waypoints=' + encodeURIComponent(pts.slice(0, 9).join('|'));
+  const fuera = Math.max(0, paradas.length - 10);
+  return `<a class="ghost" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none">🗺 Ver el recorrido de hoy en el mapa</a>`
+    + (fuera ? `<p class="lead" style="font-size:14px; margin:4px 0 0">El mapa muestra las primeras 10 paradas; las últimas ${fuera} abrilas desde cada tarea.</p>` : '');
+}
+
 /* ============ arranque ============ */
 cargar();
 document.addEventListener('DOMContentLoaded', () => {
@@ -5206,10 +6920,21 @@ document.addEventListener('DOMContentLoaded', () => {
     $('palomasError').style.display = 'none';
   });
   go('scr-quien');
-  // datos centrales: bajar la configuración y subir lo pendiente
-  bajarConfig().then(() => programarSync());
+  prepararTooltip($('scr-oficina'));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('tfVeil').classList.contains('on') && !$('modalVeil').classList.contains('on')) cerrarFormTarea();
+    else if ($('mtVeil').classList.contains('on')) cerrarMtSheet();
+  });
+  // el link del portal decide por dónde se entra: #panel (supervisores) u #operario;
+  // sin nada en el link, lo que eligió este equipo
+  const entrada = location.hash.replace('#', '');
+  if (entrada === 'panel' || (entrada !== 'operario' && localStorage.getItem(CLAVE_INICIO) === 'oficina')) abrirOficina();
+  // datos centrales: bajar la configuración y la agenda, y subir lo pendiente
+  bajarConfig().then(() => { programarSync(); return bajarAgenda(); }).then(refrescarAgendaVistas);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - ultimaBajada > 60000) bajarConfig().then(() => programarSync());
+    if (document.visibilityState === 'visible' && Date.now() - ultimaBajada > 60000)
+      bajarConfig().then(() => { programarSync(); return bajarAgenda(); }).then(refrescarAgendaVistas);
   });
   window.addEventListener('online', () => programarSync());
 });

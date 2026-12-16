@@ -5,7 +5,7 @@ import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { puedeVerArcor } from '@/modules/arcor/acceso'
 import {
-  CHECKLIST_MAQUINARIA_URL, CONTROL_PLAGAS_URL, CRM_URL, MARCAS, SERVIWHITE_ERP_URL, SERVIWHITE_LIMPIEZA_URL, UNIPAR_APP_URL,
+  CHECKLIST_MAQUINARIA_URL, CONTROL_PLAGAS_URL, CRM_URL, MARCAS, PANEL_PLAGAS_URL, SERVIWHITE_ERP_URL, SERVIWHITE_LIMPIEZA_URL, UNIPAR_APP_URL,
 } from '@/config/sistemas'
 import InicioVista from './InicioVista'
 import { cargarRecursos, curvaVencimientos, mensualPorEmpresa } from './recursos'
@@ -200,7 +200,8 @@ export default async function DashboardPage({
         ...(m.key === 'adc'
           ? [
               { icono: 'escoba' as const, label: 'Sistema limpieza - UNIPAR', href: UNIPAR_APP_URL, externo: true },
-              { icono: 'bicho' as const, label: 'Control de Plagas', href: CONTROL_PLAGAS_URL, externo: true },
+              { icono: 'tablero' as const, label: 'Panel de control de plagas', href: PANEL_PLAGAS_URL, externo: true },
+              { icono: 'bicho' as const, label: 'Control de Plagas - operarios', href: CONTROL_PLAGAS_URL, externo: true },
               { icono: 'checklist' as const, label: 'Checklist de maquinaria', href: CHECKLIST_MAQUINARIA_URL, externo: true },
             ]
           : []),

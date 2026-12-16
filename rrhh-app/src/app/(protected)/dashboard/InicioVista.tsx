@@ -24,7 +24,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import {
-  ArrowSquareOut, ArrowUpRight, ArrowsClockwise, Broom, Bug, Bulldozer, CalendarBlank, Certificate, CheckCircle,
+  ArrowSquareOut, ArrowUpRight, ArrowsClockwise, Broom, Bug, Bulldozer, ChartBar, CalendarBlank, Certificate, CheckCircle,
   ClockCountdown, FireExtinguisher, FolderSimple, Handshake, HourglassHigh, IdentificationBadge, ListChecks,
   MapTrifold, Package, Plus, ShippingContainer, Sparkle, SquaresFour, Truck, UsersFour, WarningCircle, WhatsappLogo,
   Wrench,
@@ -144,7 +144,7 @@ function TarjetaRecurso({ r }: { r: RecursoInicio }) {
 }
 
 const ICONO_SISTEMA: Record<SistemaInicio['links'][number]['icono'], React.ComponentType<{ size?: number; className?: string }>> = {
-  contenedor: ShippingContainer, escoba: Broom, bicho: Bug, checklist: ListChecks, cuadros: SquaresFour, mapa: MapTrifold, apreton: Handshake,
+  contenedor: ShippingContainer, escoba: Broom, tablero: ChartBar, bicho: Bug, checklist: ListChecks, cuadros: SquaresFour, mapa: MapTrifold, apreton: Handshake,
 }
 
 export default function InicioVista({ d }: { d: DatosInicio }) {
