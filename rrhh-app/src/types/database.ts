@@ -315,6 +315,7 @@ export type Database = {
           legajo: number | null
           nombre: string
           recibo_reservado: boolean
+          recibo_oculto_prfv: boolean
           sector: string | null
           updated_at: string | null
         }
@@ -330,6 +331,7 @@ export type Database = {
           legajo?: number | null
           nombre: string
           recibo_reservado?: boolean
+          recibo_oculto_prfv?: boolean
           sector?: string | null
           updated_at?: string | null
         }
@@ -345,6 +347,7 @@ export type Database = {
           legajo?: number | null
           nombre?: string
           recibo_reservado?: boolean
+          recibo_oculto_prfv?: boolean
           sector?: string | null
           updated_at?: string | null
         }
