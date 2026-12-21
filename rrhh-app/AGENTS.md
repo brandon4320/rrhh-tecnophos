@@ -633,6 +633,21 @@ documentación de RRHH para mostrarla en su Biblioteca. Es solo lectura y máqui
   Worker. **El hash no se commitea** (repo público). DB caída o hash faltante → 503, no 401.
 - Las rutas están en `PUBLIC_PATHS` del proxy (`/api/externo`) y validan su propio token.
 
+### Recibos de Serviwhite para el sistema de Serviwhite (PRFV) — migración 48
+
+El sistema de Serviwhite (otro repo, otra base) muestra en su módulo PRFV la carpeta "Recibos de
+sueldos" del Mensual de **Serviwhite**, para un administrativo sin usuario en Gestión.
+
+- `GET /api/externo/prfv/recibos` → `{ generado, recibos[], sinAtribuir }`;
+  `GET /api/externo/prfv/archivo?id=` → `{ url, nombre }` firmada de R2 por 5 min, solo si el
+  archivo entra en el recorte (si no, 404). Token en `integraciones` (clave `prfv-recibos`).
+- **El recorte vive en `modules/recibos/prfv.ts`** (con tests): nunca salen los recibos de los
+  empleados con `empleados.recibo_oculto_prfv` (por el empleado del recibo en las copias
+  automáticas, por el apellido en el nombre del archivo en las cargadas a mano), ni un archivo
+  cargado a mano que no se pueda atribuir a UNA persona de Serviwhite. Sin ninguna marca → 503.
+- La marca solo se cambia por SQL: un trigger impide tocarla desde una sesión, y también cambiarle
+  nombre, apellido o empresa a una persona marcada, o borrarla.
+
 ### Portal de Trazabilidad (carnets de aplicador)
 
 El Portal de Trazabilidad de Fumigación (`trazabilidad.tecnophos.com.ar`, repo
