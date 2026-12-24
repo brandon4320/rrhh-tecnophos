@@ -152,3 +152,13 @@ export function lineasListas(lineas: Linea[], permitirCero = false): string | { 
   if (!con.length) return permitirCero ? 'Cargá lo contado de al menos un producto.' : 'Cargá la cantidad de al menos un producto.'
   return con.map((l) => ({ producto_id: l.producto_id, cantidad: parseCantidad(l.cantidad) }))
 }
+
+/** Lo escrito antes, para que el navegador lo ofrezca al tipear. */
+export function Sugerencias({ id, valores }: { id: string; valores?: string[] }) {
+  if (!valores?.length) return null
+  return (
+    <datalist id={id}>
+      {valores.map((v) => <option key={v} value={v} />)}
+    </datalist>
+  )
+}

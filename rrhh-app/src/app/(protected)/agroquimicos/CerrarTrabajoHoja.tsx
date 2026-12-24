@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -31,6 +32,7 @@ interface Props {
  */
 export default function CerrarTrabajoHoja({ trabajo: t, material, porId, deposito, onCerrar, onGuardado }: Props) {
   const [supabase] = useState(() => createClient())
+  const router = useRouter()
   const ids = Object.keys(material.llevado)
   const [usado, setUsado] = useState<Record<string, string>>(() => Object.fromEntries(ids.map((id) => [id, aTexto(material.llevado[id])])))
   const [fecha, setFecha] = useState(() => (hoyClave() < t.fecha ? t.fecha : hoyClave()))
@@ -59,6 +61,18 @@ export default function CerrarTrabajoHoja({ trabajo: t, material, porId, deposit
         description: vuelve.length
           ? `Volvieron a ${deposito}: ${vuelve.map((v) => { const p = porId.get(v.id); return p ? `${fmtCantidad(v.n, p)} de ${p.nombre}` : '' }).join(', ')}`
           : 'Se usó todo lo que se llevó.',
+        duration: 8000,
+        action: {
+          label: 'Deshacer',
+          onClick: async () => {
+            const { error: e2 } = await adb(supabase).rpc('agro_trabajo_reabrir', { p_trabajo: t.id, p_motivo: 'Deshecho al cerrarlo' })
+            if (e2) toast.error(mensajeAgro(e2, 'deshacer'))
+            else {
+              toast.success(`${codigoTrabajo(t)} abierto de nuevo`)
+              router.refresh()
+            }
+          },
+        },
       })
       onGuardado()
     } catch (e) {
