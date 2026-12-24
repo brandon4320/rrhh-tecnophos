@@ -41,7 +41,7 @@ export interface EmpresaNav {
 
 interface Props {
   empresas: EmpresaNav[]
-  /** Muestra la entrada virtual "Tecnophos - ARCOR" (ver modules/arcor/acceso.ts). */
+  /** Puede ver la sección Tecnophos - ARCOR (ver modules/arcor/acceso.ts). */
   arcor?: boolean
   /** superAdmin: admin sin empresa asignada (ve el Historial; misma regla que la RLS de `auditoria`). */
   sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean }
@@ -205,11 +205,6 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
     }, ESPERA_SELECTOR)
   }
 
-  function irArcor() {
-    setSelectorOpen(false)
-    startTransition(() => router.push('/arcor'))
-  }
-
   // `usePathname()` no incluye la query: Resumen y Habilitaciones comparten pathname
   // y se distinguen por ?vista= (mismo criterio que `empresa/[slug]/page.tsx`).
   const enDocumentacion = searchParams.get('vista') === 'documentacion'
@@ -334,16 +329,6 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
           </button>
         )
       })}
-      {arcor && (
-        <>
-          <div role="separator" className="mx-1 my-1 h-px bg-divisor" />
-          <button type="button" role="menuitem" aria-current={enArcor || undefined} onClick={irArcor} className={opCls}>
-            <IconoEmpresa slug="arcor" nombre="ARCOR" tamano={24} />
-            <span className="min-w-0 flex-1 truncate">Tecnophos - ARCOR</span>
-            {enArcor && <Check size={15} className="shrink-0 text-accent-foreground" aria-hidden />}
-          </button>
-        </>
-      )}
     </>
   )
 
@@ -363,7 +348,8 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
           </Link>
 
           {/* Selector de empresas, el mismo del CRM: íconos encimados y casillas para mirar una o
-              varias. Todo lo de abajo es de lo tildado acá. ARCOR va aparte, debajo de una raya. */}
+              varias. Todo lo de abajo es de lo tildado acá. ARCOR no va acá: se abre desde
+              "Otros sistemas" del Inicio, con el resto de los sistemas. */}
           {empresas.length > 0 && (
             <div className="relative w-full max-xl:w-auto">
               {(() => {
@@ -377,7 +363,7 @@ export default function AppShell({ empresas, arcor = false, sesion, guardadaServ
                   </>
                 )
                 const clase = 'flex h-12 w-full items-center gap-2 rounded-xl border border-border bg-card pr-3 pl-2 text-left shadow-min max-xl:size-[52px] max-xl:justify-center max-xl:p-0'
-                if (empresas.length === 1 && !arcor) return <div className={clase}>{cara}</div>
+                if (empresas.length === 1 && !enArcor) return <div className={clase}>{cara}</div>
                 return (
                   <button
                     type="button"
