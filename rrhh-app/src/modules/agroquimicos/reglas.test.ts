@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   afuera, calcularStock, diferencias, estadoMovimiento, cierresPorReferencia, fmtCantidad, fmtFecha, mensajeAgro,
   parseCantidad, pathAdjunto, pendientes, plural, stockDe, tiposPara, unidadDe, validarAdjunto,
-  type AgroMovimiento,
+  codigoTrabajo, diasEntre, enCamino, enTrabajos, estadoTrabajo, materialDeTrabajos, resumenMes, sumaEn, usadoDe, vuelveAlCerrar,
+  type AgroMovimiento, type AgroTrabajo,
 } from './reglas'
 
 const BB = 'bb', ROS = 'ros', NEC = 'nec'
@@ -13,7 +14,7 @@ function mov(m: Partial<AgroMovimiento> & Pick<AgroMovimiento, 'tipo' | 'empresa
   n += 1
   return {
     id: m.id ?? `m${n}`, destino_id: null, fecha: '2026-12-01', contraparte: null, comprobante: null, notas: null,
-    con_devolucion: m.tipo === 'salida' ? false : null, referencia_id: null, anulado_at: null, motivo_anulacion: null,
+    con_devolucion: m.tipo === 'salida' ? false : null, referencia_id: null, trabajo_id: null, anulado_at: null, motivo_anulacion: null,
     orden: n, created_by: null, anulado_por: null, adjuntos: 0,
     ...m,
     lineas: lineas.map(([producto_id, cantidad, empresa_id]) => ({ producto_id, cantidad, empresa_id: empresa_id ?? m.empresa_id })),
@@ -162,5 +163,61 @@ describe('adjuntos', () => {
   })
   it('arma el path bajo agroquimicos/<movimiento>/', () => {
     expect(pathAdjunto('abc', 'Remito Nº 12.pdf', 1)).toMatch(/^agroquimicos\/abc\/1-/)
+  })
+})
+
+describe('trabajos', () => {
+  const T1 = 't1', T2 = 't2'
+  const trabajo = (id: string, extra: Partial<AgroTrabajo> = {}): AgroTrabajo => ({
+    id, empresa_id: BB, lugar: 'MV Prueba', cliente: null, aplicador: null, fecha: '2026-12-01', notas: null,
+    cerrado_at: null, cerrado_por: null, fecha_cierre: null, anulado_at: null, anulado_por: null, motivo_anulacion: null,
+    orden: 7, created_by: null, ...extra,
+  })
+  const movs = [
+    mov({ tipo: 'compra', empresa_id: BB }, [[P1, 50], [P2, 10]]),
+    mov({ tipo: 'salida', empresa_id: BB, trabajo_id: T1 }, [[P1, -30]]),
+    mov({ tipo: 'salida', empresa_id: BB, trabajo_id: T1 }, [[P1, -6], [P2, -2]]),
+    mov({ tipo: 'salida', empresa_id: BB, trabajo_id: T2 }, [[P1, -4]]),
+    mov({ tipo: 'devolucion', empresa_id: BB, trabajo_id: T2 }, [[P1, 1]]),
+    mov({ tipo: 'salida', empresa_id: BB, trabajo_id: T1, anulado_at: '2026-12-02T10:00:00Z' }, [[P1, -99]]),
+  ]
+
+  it('suma lo llevado y lo que volvió por trabajo', () => {
+    const mat = materialDeTrabajos(movs)
+    expect(mat.get(T1)?.llevado).toEqual({ [P1]: 36, [P2]: 2 })
+    expect(mat.get(T1)?.volvio).toBeNull()
+    expect(mat.get(T1)?.salidas).toHaveLength(2)
+    expect(usadoDe(mat.get(T2)!)).toEqual({ [P1]: 3 })
+  })
+
+  it('en trabajos cuenta solo los abiertos, en el depósito de origen', () => {
+    const t = enTrabajos([trabajo(T1), trabajo(T2, { cerrado_at: 'x', fecha_cierre: '2026-12-05' })], movs)
+    expect(sumaEn(t, P1, [BB])).toBe(36)
+    expect(sumaEn(t, P2, [BB, ROS])).toBe(2)
+  })
+
+  it('el stock en depósito ya descontó lo llevado y sumó lo que volvió', () => {
+    expect(stockDe(calcularStock(movs), P1, BB)).toBe(50 - 36 - 4 + 1)
+  })
+
+  it('lo que vuelve nunca es negativo ni más de lo llevado', () => {
+    expect(vuelveAlCerrar(30, 24)).toBe(6)
+    expect(vuelveAlCerrar(30, 40)).toBe(0)
+    expect(vuelveAlCerrar(30, -2)).toBe(30)
+    expect(vuelveAlCerrar(2.5, 0.1)).toBe(2.4)
+  })
+
+  it('en camino se cuenta en el destino', () => {
+    const e = enCamino([mov({ tipo: 'envio', empresa_id: BB, destino_id: NEC, id: 'e9' }, [[P1, -5]])])
+    expect(sumaEn(e, P1, [NEC])).toBe(5)
+    expect(sumaEn(e, P1, [BB])).toBe(0)
+  })
+
+  it('código, estado, días y resumen del mes', () => {
+    expect(codigoTrabajo({ orden: 7 })).toBe('TR-0007')
+    expect(estadoTrabajo({ cerrado_at: null, anulado_at: 'x' })).toBe('anulado')
+    expect(diasEntre('2026-11-28', '2026-12-03')).toBe(5)
+    const r = resumenMes(movs, [trabajo(T2, { cerrado_at: 'x', fecha_cierre: '2026-12-05' })], '2026-12', [BB])
+    expect(r).toEqual({ compras: 1, ventas: 0, envios: 0, cerrados: 1 })
   })
 })

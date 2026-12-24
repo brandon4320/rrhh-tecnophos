@@ -64,6 +64,8 @@ export interface AgroMovimiento {
   orden: number
   created_by: string | null
   anulado_por: string | null
+  /** Salida o devolución de un trabajo (migración 50). */
+  trabajo_id: string | null
   lineas: AgroLinea[]
   /** Cantidad de comprobantes adjuntos. */
   adjuntos: number
@@ -223,6 +225,134 @@ export const ESTADOS: Record<Exclude<EstadoMovimiento, null>, string> = {
   recibido: 'Recibido',
   en_trabajo: 'En trabajo',
   cerrada: 'Devuelto',
+}
+
+// ── Trabajos (migración 50) ──
+//
+// Un trabajo (buque, silo, planta) se abre llevando material: sale del depósito y queda "en
+// trabajos". Se puede llevar más. Al cerrarlo se declara cuánto se usó de cada producto y lo
+// que sobra vuelve solo al depósito (una devolución con trabajo_id).
+
+export interface AgroTrabajo {
+  id: string
+  empresa_id: string
+  lugar: string
+  cliente: string | null
+  aplicador: string | null
+  fecha: string
+  notas: string | null
+  cerrado_at: string | null
+  cerrado_por: string | null
+  fecha_cierre: string | null
+  anulado_at: string | null
+  anulado_por: string | null
+  motivo_anulacion: string | null
+  orden: number
+  created_by: string | null
+}
+
+export type EstadoTrabajo = 'abierto' | 'cerrado' | 'anulado'
+
+export function estadoTrabajo(t: Pick<AgroTrabajo, 'cerrado_at' | 'anulado_at'>): EstadoTrabajo {
+  return t.anulado_at ? 'anulado' : t.cerrado_at ? 'cerrado' : 'abierto'
+}
+
+/** "TR-0007": el número de carga del trabajo, para nombrarlo por teléfono. */
+export function codigoTrabajo(t: Pick<AgroTrabajo, 'orden'>): string {
+  return `TR-${String(t.orden).padStart(4, '0')}`
+}
+
+export interface MaterialTrabajo {
+  /** Lo llevado por producto (positivo), sumando todas las salidas vigentes. */
+  llevado: Record<string, number>
+  /** Lo que volvió al cerrar (positivo); null mientras está abierto. */
+  volvio: Record<string, number> | null
+  salidas: AgroMovimiento[]
+  cierre: AgroMovimiento | null
+}
+
+/** Por trabajo: qué se llevó, qué volvió y con qué movimientos. */
+export function materialDeTrabajos(movs: AgroMovimiento[]): Map<string, MaterialTrabajo> {
+  const out = new Map<string, MaterialTrabajo>()
+  for (const m of vigentes(movs)) {
+    if (!m.trabajo_id) continue
+    const t = out.get(m.trabajo_id) ?? { llevado: {}, volvio: null, salidas: [], cierre: null }
+    if (m.tipo === 'salida') {
+      t.salidas.push(m)
+      for (const l of m.lineas) t.llevado[l.producto_id] = redondear((t.llevado[l.producto_id] ?? 0) + Math.abs(l.cantidad))
+    } else if (m.tipo === 'devolucion') {
+      t.cierre = m
+      t.volvio = Object.fromEntries(m.lineas.map((l) => [l.producto_id, Math.abs(l.cantidad)]))
+    }
+    out.set(m.trabajo_id, t)
+  }
+  for (const t of out.values()) t.salidas = ordenarRecientes(t.salidas).reverse()
+  return out
+}
+
+/** Lo usado en un trabajo cerrado: llevado − volvió, por producto. */
+export function usadoDe(mat: Pick<MaterialTrabajo, 'llevado' | 'volvio'>): Record<string, number> {
+  return Object.fromEntries(Object.entries(mat.llevado).map(([id, n]) => [id, redondear(n - (mat.volvio?.[id] ?? 0))]))
+}
+
+/** Lo que vuelve al depósito si se usó `usado`: nunca negativo ni más de lo llevado. */
+export function vuelveAlCerrar(llevado: number, usado: number): number {
+  return redondear(Math.max(0, llevado - Math.min(Math.max(usado, 0), llevado)))
+}
+
+type PorDeposito = Record<string, Record<string, number>>
+
+function sumar(out: PorDeposito, producto: string, deposito: string, n: number) {
+  const fila = (out[producto] ??= {})
+  fila[deposito] = redondear((fila[deposito] ?? 0) + n)
+}
+
+/**
+ * Lo que está afuera en trabajos abiertos, por producto y depósito de origen. También cuenta
+ * las salidas sueltas "con devolución" de la migración 49 que siguen abiertas.
+ */
+export function enTrabajos(trabajos: AgroTrabajo[], movs: AgroMovimiento[]): PorDeposito {
+  const abiertos = new Set(trabajos.filter((t) => estadoTrabajo(t) === 'abierto').map((t) => t.id))
+  const out: PorDeposito = {}
+  for (const m of vigentes(movs)) {
+    if (m.tipo !== 'salida' || !m.trabajo_id || !abiertos.has(m.trabajo_id)) continue
+    for (const l of m.lineas) sumar(out, l.producto_id, m.empresa_id, Math.abs(l.cantidad))
+  }
+  for (const m of pendientes(movs).salidas) for (const l of m.lineas) sumar(out, l.producto_id, m.empresa_id, Math.abs(l.cantidad))
+  return out
+}
+
+/** Envíos sin recibir, por producto y depósito de DESTINO (es lo que ese depósito espera). */
+export function enCamino(movs: AgroMovimiento[]): PorDeposito {
+  const out: PorDeposito = {}
+  for (const m of pendientes(movs).envios) {
+    if (!m.destino_id) continue
+    for (const l of m.lineas) sumar(out, l.producto_id, m.destino_id, Math.abs(l.cantidad))
+  }
+  return out
+}
+
+/** Suma de un producto en los depósitos elegidos. */
+export function sumaEn(tabla: PorDeposito, productoId: string, depositos: string[]): number {
+  return redondear(depositos.reduce((a, d) => a + (tabla[productoId]?.[d] ?? 0), 0))
+}
+
+/** Movimientos y trabajos cerrados de un mes ('YYYY-MM'), en los depósitos elegidos. */
+export function resumenMes(movs: AgroMovimiento[], trabajos: AgroTrabajo[], mes: string, depositos: string[]) {
+  const del = vigentes(movs).filter((m) => m.fecha.startsWith(mes) && depositos.includes(m.empresa_id))
+  return {
+    compras: del.filter((m) => m.tipo === 'compra').length,
+    ventas: del.filter((m) => m.tipo === 'venta').length,
+    envios: del.filter((m) => m.tipo === 'envio').length,
+    cerrados: trabajos.filter((t) => estadoTrabajo(t) === 'cerrado' && t.fecha_cierre?.startsWith(mes) && depositos.includes(t.empresa_id)).length,
+  }
+}
+
+/** Días enteros entre dos fechas 'YYYY-MM-DD' (sin pasar por la zona horaria). */
+export function diasEntre(desde: string, hasta: string): number {
+  const a = Date.UTC(+desde.slice(0, 4), +desde.slice(5, 7) - 1, +desde.slice(8, 10))
+  const b = Date.UTC(+hasta.slice(0, 4), +hasta.slice(5, 7) - 1, +hasta.slice(8, 10))
+  return Math.round((b - a) / 86_400_000)
 }
 
 // ── Libro ──
