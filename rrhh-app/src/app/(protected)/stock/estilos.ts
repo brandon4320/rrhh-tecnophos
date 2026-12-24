@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import type { EstadoVencimiento } from '@/types'
 
 export const inputCls =
-  'min-h-10 w-full px-3 py-2 rounded-[10px] border border-input bg-card text-sm focus:outline-none focus:ring-2 focus:ring-ring/15 focus:border-ring'
+  'min-h-10 w-full px-3 py-2 rounded-[10px] border border-input bg-card text-base sm:text-sm max-sm:min-h-12 focus:outline-none focus:ring-2 focus:ring-ring/15 focus:border-ring'
 export const labelCls = 'mb-1 block text-xs font-medium text-foreground'
 export const btnPrimary =
   'inline-flex items-center gap-2 rounded-[10px] bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary-hover disabled:opacity-50 active:scale-[0.97]'

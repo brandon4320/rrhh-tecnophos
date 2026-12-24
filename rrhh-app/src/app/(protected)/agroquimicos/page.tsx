@@ -5,7 +5,7 @@ import { requireSesion } from '@/lib/auth/session'
 import { leer, mensajeError } from '@/lib/errores'
 import { traerTodo } from '@/lib/paginar'
 import { adb } from '@/modules/agroquimicos/db'
-import type { AgroDeposito, AgroMovimiento, AgroProducto } from '@/modules/agroquimicos/reglas'
+import type { AgroDeposito, AgroMovimiento, AgroProducto, AgroTrabajo } from '@/modules/agroquimicos/reglas'
 import AgroquimicosClient from './AgroquimicosClient'
 
 export const dynamic = 'force-dynamic'
@@ -26,14 +26,21 @@ export default async function AgroquimicosPage() {
 
   const supabase = await createClient()
   const db = adb(supabase)
-  const [depRes, prodRes, movsRes] = await Promise.all([
+  const [depRes, prodRes, trabRes, movsRes] = await Promise.all([
     db.from('agro_depositos').select('empresa_id, compra, orden').order('orden'),
     db.from('agro_productos').select('id, nombre, presentacion, unidad, envase, rubro, activo').order('nombre'),
+    traerTodo<AgroTrabajo>((desde, hasta) =>
+      db
+        .from('agro_trabajos')
+        .select('id, empresa_id, lugar, cliente, aplicador, fecha, notas, cerrado_at, cerrado_por, fecha_cierre, anulado_at, anulado_por, motivo_anulacion, orden, created_by')
+        .order('orden')
+        .range(desde, hasta)
+    ),
     traerTodo<FilaMovimiento>((desde, hasta) =>
       db
         .from('agro_movimientos')
         .select(
-          'id, tipo, empresa_id, destino_id, fecha, contraparte, comprobante, notas, con_devolucion, referencia_id, anulado_at, motivo_anulacion, orden, created_by, anulado_por, lineas:agro_lineas(producto_id, empresa_id, cantidad), adj:agro_adjuntos(id)'
+          'id, tipo, empresa_id, destino_id, fecha, contraparte, comprobante, notas, con_devolucion, referencia_id, trabajo_id, anulado_at, motivo_anulacion, orden, created_by, anulado_por, lineas:agro_lineas(producto_id, empresa_id, cantidad), adj:agro_adjuntos(id)'
         )
         .order('fecha')
         .order('orden')
@@ -43,7 +50,7 @@ export default async function AgroquimicosPage() {
 
   // Nunca tragarse un error de Supabase (AGENTS.md §10): un libro vacío por un error de
   // lectura no puede parecer un stock en cero.
-  const error = depRes.error ?? prodRes.error ?? movsRes.error
+  const error = depRes.error ?? prodRes.error ?? trabRes.error ?? movsRes.error
   if (error) {
     return (
       <div className="px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
@@ -65,7 +72,14 @@ export default async function AgroquimicosPage() {
   // migración 24): "Cargó" / "Anuló" (`perfiles` solo muestra la fila propia) y las sedes (quien
   // está acotado a una empresa no ve las otras, y necesita saber a cuál le envía).
   const filasDep = (depRes.data ?? []) as Pick<AgroDeposito, 'empresa_id' | 'compra' | 'orden'>[]
-  const ids = [...new Set(movimientos.flatMap((m) => [m.created_by, m.anulado_por]).filter((x): x is string => !!x))]
+  const trabajos = trabRes.data ?? []
+  const ids = [
+    ...new Set(
+      [...movimientos.flatMap((m) => [m.created_by, m.anulado_por]), ...trabajos.flatMap((t) => [t.created_by, t.cerrado_por, t.anulado_por])].filter(
+        (x): x is string => !!x
+      )
+    ),
+  ]
   const admin = createAdminClient()
   const [empRes, perfRes] = await Promise.all([
     admin.from('empresas').select('id, nombre, slug').in('id', filasDep.map((d) => d.empresa_id)),
@@ -85,6 +99,7 @@ export default async function AgroquimicosPage() {
       mios={sesion.agroEmpresas}
       productos={(prodRes.data ?? []) as AgroProducto[]}
       movimientos={movimientos}
+      trabajos={trabajos}
       autores={autores}
     />
   )

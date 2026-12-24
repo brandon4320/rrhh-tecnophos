@@ -14,7 +14,8 @@ import { Etiquetas } from '@/components/ui/etiquetas'
 import { adb } from '@/modules/agroquimicos/db'
 import {
   ESTADOS, TIPOS, diferencias, fmtCantidad, fmtFecha, mensajeAgro, nombreProducto, validarAdjunto,
-  type AgroMovimiento, type AgroProducto, type EstadoMovimiento,
+  codigoTrabajo,
+  type AgroMovimiento, type AgroProducto, type AgroTrabajo, type EstadoMovimiento,
 } from '@/modules/agroquimicos/reglas'
 import { inputCls, labelCls } from '../stock/estilos'
 import { ElegirArchivos } from './MovimientoHoja'
@@ -32,6 +33,8 @@ interface Props {
   cierre: AgroMovimiento | null
   /** El envío o la salida que cierra (si es una recepción o una devolución). */
   referencia: AgroMovimiento | null
+  /** El trabajo del que sale o al que cierra (migración 50). */
+  trabajo: AgroTrabajo | null
   estado: EstadoMovimiento
   mios: string[]
   nombreDep: Map<string, string>
@@ -41,6 +44,7 @@ interface Props {
   onCambio: () => void
   onCerrarPendiente: (m: AgroMovimiento) => void
   onVer: (m: AgroMovimiento) => void
+  onVerTrabajo: (t: AgroTrabajo) => void
 }
 
 /** Ficha de un movimiento: cantidades, lo que llegó o volvió, comprobantes y anular. */
@@ -52,7 +56,7 @@ export default function DetalleHoja(props: Props) {
   )
 }
 
-function Contenido({ movimiento: m, cierre, referencia, estado, mios, nombreDep, porId, autores, onCerrar, onCambio, onCerrarPendiente, onVer }: Props & { movimiento: AgroMovimiento }) {
+function Contenido({ movimiento: m, cierre, referencia, trabajo, estado, mios, nombreDep, porId, autores, onCerrar, onCambio, onCerrarPendiente, onVer, onVerTrabajo }: Props & { movimiento: AgroMovimiento }) {
   const [supabase] = useState(() => createClient())
   const [adjuntos, setAdjuntos] = useState<Adjunto[] | null>(m.adjuntos ? null : [])
   const [ocupado, setOcupado] = useState(false)
@@ -61,6 +65,8 @@ function Contenido({ movimiento: m, cierre, referencia, estado, mios, nombreDep,
   const [motivo, setMotivo] = useState('')
   const propio = mios.includes(m.empresa_id)
   const vigente = !m.anulado_at
+  // El cierre de un trabajo no se anula suelto: se reabre el trabajo (la base lo exige igual).
+  const anulable = vigente && !(m.trabajo_id && m.tipo === 'devolucion')
 
   const cargar = useCallback(async () => {
     const { data, error } = await adb(supabase).from('agro_adjuntos').select('id, path, nombre_archivo, mime_type').eq('movimiento_id', m.id).order('created_at')
@@ -140,7 +146,7 @@ function Contenido({ movimiento: m, cierre, referencia, estado, mios, nombreDep,
 
   const datos: [string, string | null][] = [
     ['Fecha', fmtFecha(m.fecha)],
-    [m.tipo === 'compra' ? 'Proveedor' : m.tipo === 'venta' ? 'Cliente' : 'Trabajo', m.tipo === 'compra' || m.tipo === 'venta' || m.tipo === 'salida' ? m.contraparte : null],
+    [m.tipo === 'compra' ? 'Proveedor' : m.tipo === 'venta' ? 'Cliente' : 'Trabajo', m.tipo === 'compra' || m.tipo === 'venta' || (m.tipo === 'salida' && !trabajo) ? m.contraparte : null],
     ['Comprobante', m.comprobante],
     ['Cargó', m.created_by ? autores[m.created_by] ?? null : null],
     ['Notas', m.notas],
@@ -148,7 +154,12 @@ function Contenido({ movimiento: m, cierre, referencia, estado, mios, nombreDep,
 
   return (
     <>
-      <HojaCabecera tituloId="hoja-agro-det" rotulo={lugar} titulo={TIPOS[m.tipo].label} onCerrar={onCerrar} />
+      <HojaCabecera
+        tituloId="hoja-agro-det"
+        rotulo={lugar}
+        titulo={trabajo ? (m.tipo === 'devolucion' ? 'Cierre de trabajo' : 'Salida a trabajo') : TIPOS[m.tipo].label}
+        onCerrar={onCerrar}
+      />
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 md:px-5">
         {estado && (
           <p className={cn('inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium', estado === 'anulado' ? 'bg-muted text-muted-foreground' : estado === 'en_transito' || estado === 'en_trabajo' ? 'bg-warning-subtle text-warning-text' : 'bg-success-subtle text-success-text')}>
@@ -162,8 +173,21 @@ function Contenido({ movimiento: m, cierre, referencia, estado, mios, nombreDep,
           </p>
         )}
 
+        {trabajo && (
+          <button type="button" onClick={() => onVerTrabajo(trabajo)} className="flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left hover:bg-hover">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-foreground">{trabajo.lugar}</span>
+              <span className="block text-xs text-muted-foreground">
+                <span className="font-mono">{codigoTrabajo(trabajo)}</span>
+                {trabajo.cliente ? ` · ${trabajo.cliente}` : ''}
+              </span>
+            </span>
+            <span className="text-sm font-medium text-accent-foreground">Ver el trabajo</span>
+          </button>
+        )}
+
         <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-sm">
-          {m.tipo === 'salida' && (
+          {m.tipo === 'salida' && !trabajo && (
             <>
               <dt className="text-muted-foreground">Tipo</dt>
               <dd className="text-foreground">{m.con_devolucion ? 'Con devolución' : 'Consumo'}</dd>
@@ -288,9 +312,9 @@ function Contenido({ movimiento: m, cierre, referencia, estado, mios, nombreDep,
           </div>
         )}
       </div>
-      {(puedeCerrar || (propio && vigente && !anulando)) && (
+      {(puedeCerrar || (propio && anulable && !anulando)) && (
         <div className="flex justify-end gap-2 border-t border-divisor px-4 py-3 md:px-5">
-          {propio && vigente && !anulando && (
+          {propio && anulable && !anulando && (
             <Button variant="outline" onClick={() => setAnulando(true)}>Anular</Button>
           )}
           {puedeCerrar && (

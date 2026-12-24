@@ -308,6 +308,20 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   El depósito de destino ve el envío que le llega (y sus líneas) aunque sea de otra sede. El stock
   arrancó en cero; los nombres del catálogo inicial salen de las facturas de compra de Bahía Blanca.
   Pestcontrol es aparte (no comparte tablas). Verificación: `supabase/verificacion_rls_agroquimicos_2026_12_24.sql`.
+  **Trabajos** (migración 50, 24/12/2026, opción A de la demo elegida por Brandon): `agro_trabajos`
+  (lugar, cliente, aplicador, fecha; código `TR-0007` = `orden`). Lo que se lleva a un trabajo es una
+  **salida provisoria** (`agro_movimientos.trabajo_id`, `con_devolucion = false`): baja del depósito y
+  queda "en trabajos" hasta cerrar. **Al cerrar se carga lo USADO** (`agro_trabajo_cerrar`, p_usado;
+  un producto sin cargar = se usó todo; nunca más de lo llevado) y la función genera UNA devolución con
+  el resto (índice único por trabajo). Reabrir = anular esa devolución (`agro_trabajo_reabrir`); anular
+  un trabajo abierto anula sus salidas (`agro_trabajo_anular`). `agro_anular` no deja anular suelto el
+  cierre de un trabajo ni la única salida de uno. Funciones: `agro_trabajo_abrir|llevar|cerrar|reabrir|anular`
+  (SECURITY DEFINER, `AG001`). Cuentas puras en `reglas.ts` (`materialDeTrabajos`, `enTrabajos`,
+  `enCamino`, `resumenMes`). Pantalla: cabecera con Entrada (compra) / Salida (venta, envío) / **Nuevo
+  trabajo**; "Requiere atención" (trabajos de más de 7 días, envíos por recibir, salidas viejas con
+  devolución, stock negativo → Contar); tarjetas de trabajos abiertos; stock en depósito / en trabajos /
+  en camino; a la derecha trabajos cerrados y últimos movimientos; `?vista=movimientos` = el libro. Las
+  salidas viejas con `con_devolucion` siguen funcionando (se cierran con `agro_cerrar`).
 - **Planilla de accesos** (migración 43, 13/12/2026): `/accesos` (Administración → Accesos), donde
   Brandon y Agus Alvarez anotan a qué sistemas y funciones va a entrar cada persona en la intranet
   única. **Es una planilla: no cambia el permiso real de nadie en ningún sistema.** Tabla

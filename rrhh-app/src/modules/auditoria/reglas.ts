@@ -32,7 +32,7 @@ export const GRUPOS: Record<string, { etiqueta: string; tablas: string[] }> = {
   equipos: { etiqueta: 'Equipos y palas', tablas: ['equipos'] },
   stock: { etiqueta: 'Stock', tablas: ['stock_items', 'stock_movimientos'] },
   pestcontrol: { etiqueta: 'Pestcontrol', tablas: ['pest_insumos', 'pest_movimientos', 'pest_lineas', 'pest_adjuntos'] },
-  agroquimicos: { etiqueta: 'Agroquímicos', tablas: ['agro_productos', 'agro_movimientos', 'agro_lineas', 'agro_adjuntos'] },
+  agroquimicos: { etiqueta: 'Agroquímicos', tablas: ['agro_productos', 'agro_trabajos', 'agro_movimientos', 'agro_lineas', 'agro_adjuntos'] },
   documentacion: { etiqueta: 'Documentación mensual', tablas: ['documentos_mensuales'] },
   usuarios: { etiqueta: 'Usuarios', tablas: ['perfiles'] },
   accesos: { etiqueta: 'Planilla de accesos', tablas: ['accesos_personas'] },
@@ -67,6 +67,7 @@ const QUE: Record<string, string> = {
   pest_lineas: 'la cantidad de un movimiento de Pestcontrol',
   pest_adjuntos: 'el comprobante de Pestcontrol',
   agro_productos: 'el producto agroquímico',
+  agro_trabajos: 'el trabajo de agroquímicos',
   agro_movimientos: 'el movimiento de agroquímicos',
   agro_lineas: 'la cantidad de un movimiento de agroquímicos',
   agro_adjuntos: 'el comprobante de agroquímicos',
@@ -213,6 +214,7 @@ export function hrefDe(f: Pick<FilaAuditoria, 'tabla' | 'accion' | 'registro_id'
     case 'pest_adjuntos':
       return slug ? `/pestcontrol?empresa=${slug}` : null
     case 'agro_productos':
+    case 'agro_trabajos':
     case 'agro_movimientos':
     case 'agro_lineas':
     case 'agro_adjuntos':
