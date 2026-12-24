@@ -44,6 +44,8 @@ $$ select coalesce((select agro_empresas from perfiles where id = auth.uid()), '
 revoke execute on function public.app_agro_empresas() from public, anon;
 grant execute on function public.app_agro_empresas() to authenticated;
 
+-- (app_agro_envios, más abajo, completa la lectura: necesita la tabla de movimientos.)
+
 -- ------------------------------------------------------------
 -- 2. Depósitos (las tres sedes de Tecnophos)
 -- ------------------------------------------------------------
@@ -192,20 +194,32 @@ create policy agro_productos_cambio on public.agro_productos for update to authe
   using ((select app_es_rrhh()) and cardinality((select app_agro_empresas())) > 0)
   with check ((select app_es_rrhh()) and cardinality((select app_agro_empresas())) > 0);
 
--- Movimientos: los de mis depósitos y los envíos que vienen a uno de ellos. Sin escritura.
+-- Los envíos que salieron de mis depósitos. SECURITY DEFINER porque la policy de
+-- agro_movimientos no puede consultar su propia tabla (recursión infinita).
+create or replace function public.app_agro_envios() returns uuid[]
+  language sql stable security definer set search_path = public as
+$$ select coalesce(array_agg(id), '{}'::uuid[]) from agro_movimientos
+    where tipo = 'envio' and empresa_id = any(app_agro_empresas()) $$;
+revoke execute on function public.app_agro_envios() from public, anon;
+grant execute on function public.app_agro_envios() to authenticated;
+
+-- Movimientos: los de mis depósitos, los envíos que vienen a uno de ellos y la recepción de
+-- los envíos que salieron de ellos (si no, el origen los vería "en tránsito" para siempre).
+-- Sin escritura.
 drop policy if exists agro_movimientos_lectura on public.agro_movimientos;
 create policy agro_movimientos_lectura on public.agro_movimientos for select to authenticated
   using ((select app_es_rrhh())
          and (empresa_id = any((select app_agro_empresas())::uuid[])
-              or destino_id = any((select app_agro_empresas())::uuid[])));
+              or destino_id = any((select app_agro_empresas())::uuid[])
+              or referencia_id = any((select app_agro_envios())::uuid[])));
 
--- Líneas: las de mis depósitos y las de un envío que viene a uno de ellos (para saber qué llega).
+-- Líneas: las de mis depósitos y las de todo movimiento que puedo ver (la subconsulta pasa
+-- por la RLS de agro_movimientos: qué me mandan y qué recibieron de lo que mandé).
 drop policy if exists agro_lineas_lectura on public.agro_lineas;
 create policy agro_lineas_lectura on public.agro_lineas for select to authenticated
   using ((select app_es_rrhh())
          and (empresa_id = any((select app_agro_empresas())::uuid[])
-              or exists (select 1 from agro_movimientos m
-                         where m.id = movimiento_id and m.destino_id = any((select app_agro_empresas())::uuid[]))));
+              or exists (select 1 from agro_movimientos m where m.id = movimiento_id)));
 
 -- Adjuntos: se ven con el movimiento; se agregan y quitan en los movimientos de mis depósitos.
 drop policy if exists agro_adjuntos_lectura on public.agro_adjuntos;
@@ -244,8 +258,10 @@ $$;
 revoke execute on function public.agro_exigir_deposito(uuid) from public, anon, authenticated;
 
 -- Las líneas que manda la pantalla: [{ "producto_id": uuid, "cantidad": n }], n ≥ 0.
--- Devuelve las que tienen cantidad > 0, validadas (producto activo, sin repetir).
-create or replace function public.agro_lineas_validas(p_lineas jsonb) returns table (producto_id uuid, cantidad numeric)
+-- Devuelve las que tienen cantidad > 0, validadas (el producto existe, sin repetir).
+-- p_activos = exigir que no esté archivado: sí al cargar algo nuevo, no al recibir o devolver
+-- (ya había salido; si se archivó en el medio, el pendiente se tiene que poder cerrar).
+create or replace function public.agro_lineas_validas(p_lineas jsonb, p_activos boolean) returns table (producto_id uuid, cantidad numeric)
   language plpgsql stable security definer set search_path = public as
 $$
 begin
@@ -266,7 +282,7 @@ begin
   if exists (
     select 1 from jsonb_array_elements(p_lineas) l
     left join agro_productos p on p.id = (l ->> 'producto_id')::uuid
-    where round((l ->> 'cantidad')::numeric, 3) > 0 and (p.id is null or not p.activo)
+    where round((l ->> 'cantidad')::numeric, 3) > 0 and (p.id is null or (p_activos and not p.activo))
   ) then
     raise exception 'Hay un producto que no existe o está archivado.' using errcode = 'AG001';
   end if;
@@ -276,7 +292,7 @@ begin
     where round((l ->> 'cantidad')::numeric, 3) > 0;
 end;
 $$;
-revoke execute on function public.agro_lineas_validas(jsonb) from public, anon, authenticated;
+revoke execute on function public.agro_lineas_validas(jsonb, boolean) from public, anon, authenticated;
 
 -- Compra, venta, envío, salida o ajuste. p = {
 --   tipo, empresa_id, destino_id?, fecha, contraparte?, comprobante?, notas?, con_devolucion?,
@@ -357,7 +373,7 @@ begin
   else
     v_signo := case v_tipo when 'compra' then 1 else -1 end;
     insert into agro_lineas (movimiento_id, empresa_id, producto_id, cantidad)
-    select v_id, v_empresa, l.producto_id, v_signo * l.cantidad from agro_lineas_validas(p -> 'lineas') l;
+    select v_id, v_empresa, l.producto_id, v_signo * l.cantidad from agro_lineas_validas(p -> 'lineas', true) l;
   end if;
 
   get diagnostics v_n = row_count;
@@ -387,7 +403,9 @@ declare
   v_id       uuid;
   v_n        int;
 begin
-  select * into v_ref from agro_movimientos where id = p_referencia;
+  -- `for update`: recibir y anular el MISMO envío a la vez se ponen en fila (los locks por
+  -- depósito no alcanzan: uno es del destino y el otro del origen).
+  select * into v_ref from agro_movimientos where id = p_referencia for update;
   if not found or v_ref.anulado_at is not null then
     raise exception 'Ese movimiento no existe o está anulado.' using errcode = 'AG001';
   end if;
@@ -416,7 +434,7 @@ begin
 
   -- Lo que llega o vuelve tiene que ser de los productos que salieron y no más que eso.
   if exists (
-    select 1 from agro_lineas_validas(p_lineas) l
+    select 1 from agro_lineas_validas(p_lineas, false) l
     left join agro_lineas s on s.movimiento_id = p_referencia and s.producto_id = l.producto_id
     where s.id is null or l.cantidad > abs(s.cantidad)
   ) then
@@ -429,7 +447,7 @@ begin
   returning id into v_id;
 
   insert into agro_lineas (movimiento_id, empresa_id, producto_id, cantidad)
-  select v_id, v_deposito, l.producto_id, l.cantidad from agro_lineas_validas(p_lineas) l;
+  select v_id, v_deposito, l.producto_id, l.cantidad from agro_lineas_validas(p_lineas, false) l;
   get diagnostics v_n = row_count;
   if v_n = 0 and v_tipo = 'recepcion' then
     raise exception 'Cargá lo que llegó. Si no llegó nada, anulá el envío.' using errcode = 'AG001';
@@ -448,7 +466,7 @@ $$
 declare
   v_mov agro_movimientos%rowtype;
 begin
-  select * into v_mov from agro_movimientos where id = p_id;
+  select * into v_mov from agro_movimientos where id = p_id for update;  -- ver agro_cerrar
   if not found then raise exception 'Ese movimiento no existe.' using errcode = 'AG001'; end if;
   perform agro_exigir_deposito(v_mov.empresa_id);
   if v_mov.anulado_at is not null then raise exception 'Ya estaba anulado.' using errcode = 'AG001'; end if;
@@ -536,6 +554,7 @@ select nombre, agro_empresas from public.perfiles where agro_empresas is not nul
 -- Para volver atrás (sin movimientos cargados):
 --   drop table agro_adjuntos, agro_lineas, agro_movimientos, agro_productos, agro_depositos;
 --   drop function agro_registrar(jsonb), agro_cerrar(uuid, date, jsonb, text), agro_anular(uuid, text),
---     agro_lineas_validas(jsonb), agro_exigir_deposito(uuid), agro_productos_unidad_fija(), app_agro_empresas();
+--     agro_lineas_validas(jsonb, boolean), agro_exigir_deposito(uuid), agro_productos_unidad_fija(), app_agro_envios(),
+--     app_agro_empresas();
 --   alter table perfiles drop column agro_empresas;
 --   y volver a crear empresas_slug_formato y archivos_path_propio sin 'agroquimicos' (migraciones 20 y 45).

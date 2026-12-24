@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireSesion } from '@/lib/auth/session'
-import { mensajeError } from '@/lib/errores'
+import { leer, mensajeError } from '@/lib/errores'
 import { traerTodo } from '@/lib/paginar'
 import { adb } from '@/modules/agroquimicos/db'
 import type { AgroDeposito, AgroMovimiento, AgroProducto } from '@/modules/agroquimicos/reglas'
@@ -27,7 +27,7 @@ export default async function AgroquimicosPage() {
   const supabase = await createClient()
   const db = adb(supabase)
   const [depRes, prodRes, movsRes] = await Promise.all([
-    db.from('agro_depositos').select('empresa_id, compra, orden, empresas(nombre, slug)').order('orden'),
+    db.from('agro_depositos').select('empresa_id, compra, orden').order('orden'),
     db.from('agro_productos').select('id, nombre, presentacion, unidad, envase, rubro, activo').order('nombre'),
     traerTodo<FilaMovimiento>((desde, hasta) =>
       db
@@ -55,28 +55,29 @@ export default async function AgroquimicosPage() {
     )
   }
 
-  type FilaDeposito = { empresa_id: string; compra: boolean; orden: number; empresas: { nombre: string; slug: string } | null }
-  const depositos: AgroDeposito[] = ((depRes.data ?? []) as FilaDeposito[]).map((d) => ({
-    empresa_id: d.empresa_id,
-    compra: d.compra,
-    orden: d.orden,
-    nombre: d.empresas?.nombre ?? 'Depósito',
-    slug: d.empresas?.slug ?? '',
-  }))
   const movimientos: AgroMovimiento[] = (movsRes.data ?? []).map(({ adj, lineas, ...m }) => ({
     ...m,
     adjuntos: adj?.length ?? 0,
     lineas: (lineas ?? []).map((l) => ({ producto_id: l.producto_id, empresa_id: l.empresa_id, cantidad: Number(l.cantidad) })),
   }))
 
-  // "Cargó" / "Anuló": `perfiles` solo deja leer la fila propia, así que los nombres se
-  // resuelven acá con el cliente admin (mismo criterio que Stock, migración 24).
+  // Nombres que la RLS no deja leer a todos, con el cliente admin (mismo criterio que Stock,
+  // migración 24): "Cargó" / "Anuló" (`perfiles` solo muestra la fila propia) y las sedes (quien
+  // está acotado a una empresa no ve las otras, y necesita saber a cuál le envía).
+  const filasDep = (depRes.data ?? []) as Pick<AgroDeposito, 'empresa_id' | 'compra' | 'orden'>[]
   const ids = [...new Set(movimientos.flatMap((m) => [m.created_by, m.anulado_por]).filter((x): x is string => !!x))]
-  let autores: Record<string, string> = {}
-  if (ids.length) {
-    const { data } = await createAdminClient().from('perfiles').select('id, nombre').in('id', ids)
-    autores = Object.fromEntries((data ?? []).map((p) => [p.id, p.nombre ?? '']))
-  }
+  const admin = createAdminClient()
+  const [empRes, perfRes] = await Promise.all([
+    admin.from('empresas').select('id, nombre, slug').in('id', filasDep.map((d) => d.empresa_id)),
+    ids.length ? admin.from('perfiles').select('id, nombre').in('id', ids) : null,
+  ])
+  const empresas = new Map(leer(empRes).map((e) => [e.id, e]))
+  const depositos: AgroDeposito[] = filasDep.map((d) => ({
+    ...d,
+    nombre: empresas.get(d.empresa_id)?.nombre ?? 'Depósito',
+    slug: empresas.get(d.empresa_id)?.slug ?? '',
+  }))
+  const autores: Record<string, string> = Object.fromEntries((perfRes?.data ?? []).map((p) => [p.id, p.nombre ?? '']))
 
   return (
     <AgroquimicosClient
