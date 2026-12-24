@@ -1,17 +1,18 @@
 'use client'
 
-import { Fragment } from 'react'
 import clsx from 'clsx'
 import {
-  Archive, ArchiveRestore, ChevronRight, ClipboardCheck, History, PackageMinus, PackagePlus, Pencil, Trash2,
+  Archive, ArchiveRestore, ClipboardCheck, History, PackageMinus, PackagePlus, Pencil, Trash2,
 } from 'lucide-react'
 import type { EstadoVencimiento, StockItem, StockMovimiento } from '@/types'
 import { fmtFechaAR } from '@/lib/fechas-ar'
+import { EstadoPill } from '@/components/ui/estado-pill'
+import { Hoja, HojaCabecera } from '@/components/ui/hoja'
 import {
-  TIPO_MOVIMIENTO_LABEL, deltaDe, describirMovimiento, fmtCantidad, fmtMoneda, textoMinimo, type Prenda, type SistemaTalles,
+  ESTADO_STOCK_LABEL, TIPO_MOVIMIENTO_LABEL, compararMovimientosDesc, deltaDe, describirMovimiento, fmtCantidad, fmtMoneda, textoMinimo, type Prenda,
   type StockCalculado, type TipoMovimiento,
 } from '@/modules/stock/reglas'
-import { btnFila, btnMini, colorStock, thCls } from './estilos'
+import { btnFila, colorStock } from './estilos'
 
 /** Lo que se puede hacer con un ítem desde la vista. Siempre con el id de un ítem REAL. */
 export interface AccionesItem {
@@ -22,175 +23,136 @@ export interface AccionesItem {
   eliminarMovimiento: (m: StockMovimiento) => void
 }
 
-interface Datos {
+export interface Datos {
   stock: Map<string, StockCalculado>
   estados: Map<string, EstadoVencimiento>
   movsPorItem: Map<string, StockMovimiento[]>
+  ultimoPorItem: Map<string, StockMovimiento>
   canEdit: boolean
-  abierto: string | null
-  onAbrir: (id: string | null) => void
+  onAbrir: (id: string) => void
   acciones: AccionesItem
 }
 
 const SIN_STOCK: StockCalculado = { stock: 0, movimientos: 0, ultimaCompra: null, valorizado: null }
+const AVISO_NEGATIVO = 'Dio menos de cero: contá lo que hay'
 
 /**
- * Ropa por talle: una fila por prenda, una columna por talle. Cada celda es UN
- * ítem real (con su id) que muestra su stock: rojo en cero, naranja en el
- * mínimo. Tocar una celda abre las acciones de ESE ítem. Nunca se suman talles.
+ * Fondo del cuadradito de un talle: el color es el estado (rojo sin stock, naranja en
+ * el mínimo, gris en cero sin mínimo). Un negativo es rojo aunque no tenga mínimo:
+ * siempre es un error de carga que hay que contar.
  */
-export function MatrizTalles({
-  sistema, prendas, talles, coincideItem, ...d
-}: Datos & {
-  sistema: SistemaTalles
-  prendas: Prenda<StockItem>[]
-  talles: string[]
-  /** Las celdas que no pasan el filtro/búsqueda se atenúan (la fila conserva su forma). */
-  coincideItem: (item: StockItem) => boolean
-}) {
-  const columnas = talles.length + 1
-  return (
-    <div className="rounded-2xl border border-border bg-card shadow-tarjeta md:overflow-x-auto" style={{ '--n': talles.length } as React.CSSProperties}>
-      {/* En el celular cada prenda ocupa dos renglones (nombre arriba, talles abajo) para que nada se deslice de costado. */}
-      <table className="w-full text-sm max-md:block">
-        <thead className="max-md:block">
-          <tr className="border-b border-border max-md:grid max-md:[grid-template-columns:repeat(var(--n),minmax(0,1fr))] max-md:px-3">
-            <th className={clsx(thCls, 'pl-4 text-left max-md:hidden')}>{sistema === 'letras' ? 'Prenda · talle' : 'Prenda · número'}</th>
-            {talles.map((t) => (
-              <th key={t} className={clsx(thCls, 'w-14 px-1 text-center max-md:block max-md:w-auto')}>{t}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border max-md:block">
-          {prendas.map((p) => {
-            const porTalle = new Map(p.talles.map((t) => [t.talle, t.item]))
-            const abiertoAca = p.talles.find((t) => t.item.id === d.abierto)?.item
-            return (
-              <Fragment key={p.clave}>
-                <tr className="max-md:grid max-md:[grid-template-columns:repeat(var(--n),minmax(0,1fr))] max-md:px-3 max-md:pb-1">
-                  <td className="py-1.5 pl-4 pr-3 font-medium text-foreground max-md:col-span-full max-md:block max-md:px-1 max-md:pt-2 max-md:pb-0.5">{p.base}</td>
-                  {talles.map((t) => {
-                    const item = porTalle.get(t)
-                    if (!item) return <td key={t} className="px-1 text-center text-muted-foreground/30 max-md:block max-md:py-1.5" aria-hidden>·</td>
-                    const s = d.stock.get(item.id)?.stock ?? 0
-                    const estado = d.estados.get(item.id)
-                    const min = textoMinimo(item.stock_minimo, item.unidad)
-                    const esAbierto = d.abierto === item.id
-                    return (
-                      <td key={t} className="p-1 text-center max-md:block max-md:p-0.5">
-                        <button
-                          type="button"
-                          onClick={() => d.onAbrir(esAbierto ? null : item.id)}
-                          aria-expanded={esAbierto}
-                          aria-label={`${item.nombre}: ${fmtCantidad(s, item.unidad)}`}
-                          title={[item.nombre, fmtCantidad(s, item.unidad), min].filter(Boolean).join(' · ')}
-                          className={clsx(
-                            'w-full rounded-md px-1 py-1.5 text-sm font-semibold tabular-nums transition-colors hover:bg-accent',
-                            colorStock(estado),
-                            !coincideItem(item) && 'opacity-25',
-                            esAbierto && 'bg-primary/10 ring-1 ring-primary'
-                          )}
-                        >
-                          {fmtCantidad(s)}
-                        </button>
-                      </td>
-                    )
-                  })}
-                </tr>
-                {abiertoAca && (
-                  <tr className="max-md:block">
-                    <td colSpan={columnas} className="bg-muted px-4 py-3 max-md:block">
-                      <FichaItem item={abiertoAca} {...d} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
-  )
+function tonoTalle(estado: EstadoVencimiento | undefined, s: number): string {
+  if (s < 0 || estado === 'vencido') return 'border-danger/25 bg-danger-subtle'
+  if (estado === 'proximo') return 'border-warning/30 bg-warning-subtle'
+  if (estado === 'sin_fecha') return 'border-border bg-muted'
+  return 'border-border bg-card'
+}
+
+function ultimoTexto(m: StockMovimiento | undefined): string {
+  return m ? `${fmtFechaAR(m.fecha)} · ${describirMovimiento(m)}` : 'Sin movimientos'
 }
 
 /**
- * Todo lo que no es ropa por talle: Ítem | Stock | Último movimiento, ordenado
- * rojo → naranja → alfabético (lo ordena quien llama). El color del número ya es
- * el estado: no hay columna "Estado" que lo repita.
+ * Una prenda = una tarjeta con sus talles como cuadraditos (solo los que existen:
+ * nada de celdas vacías). Cada cuadradito es UN ítem real con su id; el total de la
+ * cabecera es solo un rótulo, nunca se mueve stock sobre él.
+ * `visibles` = los talles que pasan el filtro (la tarjeta muestra solo esos).
  */
-export function TablaItems({ items, ultimoPorItem, ...d }: Datos & { items: StockItem[]; ultimoPorItem: Map<string, StockMovimiento> }) {
+export function TarjetaPrenda({ prenda, visibles, ...d }: Datos & { prenda: Prenda<StockItem>; visibles: Set<string> }) {
+  const todos = prenda.talles
+  const stockDe = (it: StockItem) => d.stock.get(it.id)?.stock ?? 0
+  const total = todos.reduce((a, t) => a + Math.max(0, stockDe(t.item)), 0)
+  const enCero = todos.filter((t) => stockDe(t.item) <= 0).length
+  const ultimo = todos
+    .map((t) => d.ultimoPorItem.get(t.item.id))
+    .filter((m): m is StockMovimiento => !!m)
+    .sort(compararMovimientosDesc)[0]
+  const archivada = todos.every((t) => t.item.activo === false)
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-tarjeta md:overflow-x-auto">
-      <table className="w-full text-sm max-md:block md:min-w-[640px] md:table-fixed">
-        <thead className="max-md:hidden">
-          <tr className="border-b border-border">
-            <th className={clsx(thCls, 'w-[40%] pl-4 text-left')}>Ítem</th>
-            <th className={clsx(thCls, 'w-[170px] text-right')}>Stock</th>
-            <th className={clsx(thCls, 'text-left')}>Último movimiento</th>
-            <th className={clsx(thCls, 'w-[56px]')} />
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border max-md:block">
-          {items.map((it) => {
-            const s = d.stock.get(it.id)?.stock ?? 0
-            const estado = d.estados.get(it.id)
-            const min = textoMinimo(it.stock_minimo, it.unidad)
-            const ultimo = ultimoPorItem.get(it.id)
-            const ultimoTexto = ultimo ? `${fmtFechaAR(ultimo.fecha)} · ${describirMovimiento(ultimo)}` : 'Sin movimientos'
-            const isOpen = d.abierto === it.id
-            return (
-              <Fragment key={it.id}>
-                <tr
-                  onClick={() => d.onAbrir(isOpen ? null : it.id)}
-                  className={clsx('cursor-pointer transition-colors hover:bg-accent max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:items-center max-md:py-1', it.activo === false && 'opacity-60')}
-                >
-                  <td className="py-2 pl-4 pr-3 max-md:min-w-0 max-md:pb-0">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <ChevronRight
-                        className={clsx('size-3.5 shrink-0 text-muted-foreground/60 transition-transform', isOpen && 'rotate-90')}
-                        strokeWidth={1.75}
-                      />
-                      <span className="truncate font-medium text-foreground" title={it.notas ?? it.nombre}>{it.nombre}</span>
-                      {it.activo === false && (
-                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">archivado</span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums max-md:pb-0">
-                    <span className={clsx('text-sm font-semibold', colorStock(estado))}>{fmtCantidad(s)}</span>
-                    {it.unidad && <span className="ml-1 text-xs text-muted-foreground">{it.unidad}</span>}
-                    {min && <span className="ml-2 text-xs text-muted-foreground">{min}</span>}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground max-md:col-span-3 max-md:row-start-2 max-md:min-w-0 max-md:pt-0 max-md:pl-[38px]">
-                    <span className="block truncate" title={ultimoTexto}>{ultimoTexto}</span>
-                  </td>
-                  <td className="px-3 py-2 text-right max-md:col-start-3 max-md:row-start-1 max-md:pb-0" onClick={(e) => e.stopPropagation()}>
-                    {d.canEdit && it.activo !== false && (
-                      <button
-                        type="button"
-                        onClick={() => d.acciones.movimiento('consumo', it.id)}
-                        aria-label={`Entregar ${it.nombre}`}
-                        title="Entregar"
-                        className={clsx(btnMini, 'text-primary hover:bg-primary/10')}
-                      >
-                        <PackageMinus className="size-4" strokeWidth={1.75} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-                {isOpen && (
-                  <tr className="max-md:block">
-                    <td colSpan={4} className="bg-muted px-4 py-3 max-md:block">
-                      <FichaItem item={it} {...d} />
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <article className={clsx('flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-tarjeta', archivada && 'opacity-60')}>
+      <div className="min-w-0">
+        <h3 className="truncate text-base font-semibold tracking-tight" title={prenda.base}>{prenda.base}</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {total} en total
+          {enCero > 0 && <span className="text-danger"> · {enCero} {enCero === 1 ? 'talle' : 'talles'} sin stock</span>}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {todos.filter((t) => visibles.has(t.item.id)).map(({ talle, item }) => {
+          const s = stockDe(item)
+          const estado = d.estados.get(item.id)
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => d.onAbrir(item.id)}
+              aria-label={`${item.nombre}: ${fmtCantidad(s, item.unidad)}`}
+              title={[item.nombre, fmtCantidad(s, item.unidad), textoMinimo(item.stock_minimo, item.unidad)].filter(Boolean).join(' · ')}
+              className={clsx(
+                'grid min-w-[46px] justify-items-center gap-px rounded-[10px] border px-1.5 pt-1.5 pb-1 transition-[background-color,border-color,transform] hover:border-border-strong active:scale-[0.96]',
+                tonoTalle(estado, s)
+              )}
+            >
+              <small className="text-[11px] leading-tight text-muted-foreground">{talle}</small>
+              <b className={clsx('text-base leading-tight font-semibold tabular-nums', s < 0 ? 'text-danger' : colorStock(estado))}>{fmtCantidad(s)}</b>
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-auto truncate border-t border-divisor pt-2.5 text-xs text-muted-foreground" title={ultimoTexto(ultimo)}>{ultimoTexto(ultimo)}</p>
+    </article>
+  )
+}
+
+/** Un ítem sin talles (casco, guantes, insumos): tarjeta con el número grande. */
+export function TarjetaItem({ item: it, ...d }: Datos & { item: StockItem }) {
+  const s = d.stock.get(it.id)?.stock ?? 0
+  const estado = d.estados.get(it.id) ?? 'vigente'
+  const negativo = s < 0
+  const activo = it.activo !== false
+  return (
+    <article className={clsx('flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-tarjeta', !activo && 'opacity-60')}>
+      <div className="flex min-w-0 items-start gap-2">
+        <h3 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight" title={it.notas ?? it.nombre}>{it.nombre}</h3>
+        {!activo ? (
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">archivado</span>
+        ) : negativo ? (
+          <EstadoPill estado="vencido" label="Revisar" className="shrink-0" />
+        ) : estado !== 'vigente' ? (
+          <EstadoPill estado={estado} label={ESTADO_STOCK_LABEL[estado]} className="shrink-0" />
+        ) : null}
+      </div>
+      <div className="flex items-center gap-3">
+        <span className={clsx('text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums', negativo ? 'text-danger' : colorStock(estado))}>{fmtCantidad(s)}</span>
+        {it.unidad && <span className="text-sm text-muted-foreground">{it.unidad}</span>}
+        <button
+          type="button"
+          onClick={() => d.onAbrir(it.id)}
+          className="ml-auto inline-flex h-8 items-center rounded-[9px] border border-border-strong bg-card px-3 text-[13px] font-medium transition-[background-color,transform] hover:bg-muted active:scale-[0.97]"
+        >
+          {negativo && d.canEdit && activo ? 'Contar' : 'Ver'}
+        </button>
+      </div>
+      <p className="mt-auto truncate border-t border-divisor pt-2.5 text-xs text-muted-foreground">
+        {negativo ? AVISO_NEGATIVO : ultimoTexto(d.ultimoPorItem.get(it.id))}
+      </p>
+    </article>
+  )
+}
+
+/** La hoja lateral de UN ítem: stock, acciones e historial. */
+export function HojaItem({ item, onCerrar, ...d }: Datos & { item: StockItem | null; onCerrar: () => void }) {
+  return (
+    <Hoja abierta={!!item} onCerrar={onCerrar} etiqueta={{ id: 'hoja-item-titulo' }}>
+      {item && (
+        <>
+          <HojaCabecera tituloId="hoja-item-titulo" rotulo={item.categoria ?? undefined} titulo={item.nombre} onCerrar={onCerrar} />
+          <div className="flex-1 overflow-y-auto px-5 py-4">
+            <FichaItem item={item} {...d} />
+          </div>
+        </>
+      )}
+    </Hoja>
   )
 }
 
@@ -202,33 +164,50 @@ function FichaItem({ item: it, stock, estados, movsPorItem, canEdit, acciones }:
   const min = textoMinimo(it.stock_minimo, it.unidad)
   const activo = it.activo !== false
 
+  const negativo = s.stock < 0
+  const accion = 'inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] text-sm font-semibold transition-[background-color,transform] active:scale-[0.97]'
+
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-sm">
-          <span className="font-medium text-foreground">{it.nombre}</span>
-          <span className={clsx('ml-2 font-semibold tabular-nums', colorStock(estado))}>{fmtCantidad(s.stock, it.unidad)}</span>
-          {min && <span className="ml-2 text-xs text-muted-foreground">{min}</span>}
-          {it.categoria && <span className="ml-2 text-xs text-muted-foreground">· {it.categoria}</span>}
+      <div className="mb-4 flex items-baseline gap-2">
+        <span className={clsx('text-[34px] leading-none font-semibold tracking-[-0.02em] tabular-nums', negativo ? 'text-danger' : colorStock(estado))}>
+          {fmtCantidad(s.stock)}
+        </span>
+        <span className="text-sm text-muted-foreground">{it.unidad ?? ''}</span>
+        {min && <span className="ml-auto text-xs text-muted-foreground">{min}</span>}
+      </div>
+      {negativo && (
+        <p className="mb-4 rounded-[10px] bg-danger-subtle px-3 py-2 text-sm text-danger-text">
+          Se entregó más de lo que había cargado. Contá lo que hay y queda corregido.
         </p>
-        {canEdit && (
-          <div className="flex flex-1 flex-wrap items-center gap-2">
-            {activo && (
-              <>
-                <button type="button" onClick={() => acciones.movimiento('consumo', it.id)} className={clsx(btnFila, 'border-primary/40 text-primary hover:text-primary')}>
-                  <PackageMinus className="size-3.5" strokeWidth={1.75} />
-                  Entregar
-                </button>
-                <button type="button" onClick={() => acciones.movimiento('compra', it.id)} className={btnFila}>
-                  <PackagePlus className="size-3.5" strokeWidth={1.75} />
-                  Ingresar
-                </button>
-                <button type="button" onClick={() => acciones.movimiento('ajuste', it.id)} className={btnFila}>
-                  <ClipboardCheck className="size-3.5" strokeWidth={1.75} />
-                  Contar stock
-                </button>
-              </>
-            )}
+      )}
+      {canEdit && (
+        <>
+          {activo && (
+            <div className="mb-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => acciones.movimiento(negativo ? 'ajuste' : 'consumo', it.id)}
+                className={clsx(accion, 'bg-primary text-primary-foreground hover:bg-primary-hover')}
+              >
+                {negativo ? <ClipboardCheck className="size-4" strokeWidth={1.75} /> : <PackageMinus className="size-4" strokeWidth={1.75} />}
+                {negativo ? 'Contar' : 'Entregar'}
+              </button>
+              <button type="button" onClick={() => acciones.movimiento('compra', it.id)} className={clsx(accion, 'border border-border-strong bg-card hover:bg-muted')}>
+                <PackagePlus className="size-4" strokeWidth={1.75} />
+                Ingresar
+              </button>
+              <button
+                type="button"
+                onClick={() => acciones.movimiento(negativo ? 'consumo' : 'ajuste', it.id)}
+                className={clsx(accion, 'border border-border-strong bg-card hover:bg-muted')}
+              >
+                {negativo ? <PackageMinus className="size-4" strokeWidth={1.75} /> : <ClipboardCheck className="size-4" strokeWidth={1.75} />}
+                {negativo ? 'Entregar' : 'Contar'}
+              </button>
+            </div>
+          )}
+          <div className="mb-5 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => acciones.editar(it)} className={btnFila}>
               <Pencil className="size-3.5" strokeWidth={1.75} />
               Editar ítem
@@ -246,8 +225,8 @@ function FichaItem({ item: it, stock, estados, movsPorItem, canEdit, acciones }:
               Eliminar
             </button>
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <History className="size-3.5" strokeWidth={1.75} />
@@ -261,10 +240,10 @@ function FichaItem({ item: it, stock, estados, movsPorItem, canEdit, acciones }:
           {historial.slice(0, 30).map((m) => {
             const delta = deltaDe(m)
             return (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <li key={m.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
                 <span className="w-12 shrink-0 text-xs tabular-nums text-muted-foreground">{fmtFechaAR(m.fecha)}</span>
                 <span className="w-16 shrink-0 text-xs text-muted-foreground">{TIPO_MOVIMIENTO_LABEL[m.tipo as TipoMovimiento] ?? m.tipo}</span>
-                <span className="w-20 shrink-0 text-right font-medium tabular-nums">
+                <span className="w-10 shrink-0 text-right font-medium tabular-nums">
                   {delta > 0 ? '+' : ''}{fmtCantidad(delta)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
