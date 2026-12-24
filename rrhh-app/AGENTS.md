@@ -479,7 +479,8 @@ Pedido de Brandon (22/10/2026): Gestión se ve igual que el **Sistema de Gestió
 - **AppShell** (`components/layout/AppShell.tsx`): el menú lateral del CRM (248px). Arriba la marca
   (`public/logo-grupo.svg`, el mismo ícono del grupo que el CRM) + "Gestión de Recursos"; el
   **selector de empresas del CRM**: íconos encimados en el botón y casillas en el menú para mirar
-  una o varias (la última no se saca), con ARCOR aparte debajo de una raya. Lo tildado vive en la
+  una o varias (la última no se saca); ARCOR no está ahí: se abre desde "Otros sistemas" del Inicio
+  (pedido de Brandon, 24/12/2026). Lo tildado vive en la
   URL: `?empresa=a,b` (helpers en `src/lib/empresas-vistas.ts`); sin el parámetro son todas; lo
   último se recuerda en `localStorage.empresa_activa` para las pantallas que no dicen empresa.
   **El menú es el MISMO con una o con varias tildadas** (pedido de Brandon, 12/12/2026), armado
