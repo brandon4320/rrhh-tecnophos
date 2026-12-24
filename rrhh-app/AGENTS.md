@@ -259,7 +259,9 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   El estado `sin_fecha` se rotula **"En cero"**, no "Sin alerta": solo ocurre con stock ≤ 0 y sin
   mínimo, o sea que la fila está vacía aunque nadie pidió que avise (y no entra en "hay que
   comprar", por eso se cuenta aparte en el KPI "Sin stock").
-- **Pestcontrol** (migración 37, 25/11/2026): stock de insumos de fumigación de barcos de **Tecnophos
+- **Pestcontrol** (migración 37, 25/11/2026) — **SACADO DEL SISTEMA el 24/12/2026 (pedido de Brandon)**:
+  ya no está en el menú y nadie tiene `ve_pestcontrol` (la página redirige al inicio). Las tablas y
+  los movimientos cargados siguen en la DB, sin tocar. Lo de abajo queda como referencia. stock de insumos de fumigación de barcos de **Tecnophos
   Bahía Blanca** (fosfuro en tarros —14 por caja—, latas de 14 kg, equipos de seguridad chicos/grandes,
   mangas; motores AD3 y caños PVC quedaron archivados —`activo = false`— por la migración 38: no se
   muestran, pero sus líneas viejas se conservan y al editar un movimiento se reenvían). Reemplaza la planilla Excel "PESTCONTROL - MOV. BARCOS Y FOSFURO"; el
@@ -503,7 +505,7 @@ Pedido de Brandon (22/10/2026): Gestión se ve igual que el **Sistema de Gestió
   **El menú es el MISMO con una o con varias tildadas** (pedido de Brandon, 12/12/2026), armado
   por `armarMenu` (`components/layout/menu.ts`, con tests): **Menú** (Resumen con una / Inicio con
   varias, Empleados, Vencimientos, Firmas), **Documentación** (Habilitaciones, Mensual, Armar
-  carpeta), **Recursos** (Flota, Palas, Stock, Pestcontrol) y **Administración**. Inicio,
+  carpeta), **Recursos** (Flota, Palas, Stock) y **Administración**. Inicio,
   Empleados, Vencimientos, Flota y Firmas filtran por la lista (sin select de empresa: manda el
   menú). Lo que es de UNA empresa (Habilitaciones = `/empresa/<slug>?vista=documentacion`, Mensual,
   Armar carpeta, Palas, Stock, Pestcontrol) con varias abre su pantalla con `?empresa=a,b` y ahí
