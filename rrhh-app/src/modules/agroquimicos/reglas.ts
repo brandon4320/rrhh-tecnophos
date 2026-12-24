@@ -409,3 +409,33 @@ export function prefijoAdjuntos(movimientoId: string): string {
 export function pathAdjunto(movimientoId: string, nombre: string, now: number = Date.now()): string {
   return `${prefijoAdjuntos(movimientoId)}${now}-${sanitizarNombreArchivo(nombre)}`
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Categorías del stock por FORMA (24/12/2026, pedido de Brandon: "separá líquidos del resto").
+// Se deducen solas de la unidad, la presentación y el envase: un producto nuevo cae en su
+// lugar sin que nadie elija nada. El rubro (insecticida, herbicida…) se muestra aparte.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type FormaProducto = 'liquido' | 'solido' | 'polvo' | 'gas' | 'otro'
+
+export const FORMAS: { id: FormaProducto; label: string }[] = [
+  { id: 'liquido', label: 'Líquidos' },
+  { id: 'solido', label: 'Pastillas' },
+  { id: 'polvo', label: 'Polvos' },
+  { id: 'gas', label: 'Gas' },
+  { id: 'otro', label: 'Otros' },
+]
+
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+export function formaDe(p: Pick<AgroProducto, 'nombre' | 'presentacion' | 'unidad' | 'envase'>): FormaProducto {
+  const nombre = sinAcentos(p.nombre)
+  const pres = sinAcentos(p.presentacion ?? '')
+  const envase = sinAcentos(p.envase ?? '')
+  const todo = `${nombre} ${pres} ${envase}`
+  if (/\bcilindro|\bgas\b|hidrogeno/.test(todo)) return 'gas'
+  if (p.unidad === 'l' || /\d\s*(l|lt|lts|litros?)\b/.test(pres) || /\b(bidon|tambor|bidones)\b/.test(todo) || /\b(ec|sc|sl|ew|me)\b/.test(nombre)) return 'liquido'
+  if (/\b(tabletas?|pastillas?|pellets?|bolsitas?|placas?|tarros?|flask)\b|fosfuro de (aluminio|magnesio)/.test(todo)) return 'solido'
+  if (p.unidad === 'kg' || /\d\s*(g|gr|kg)\b/.test(pres) || /\b(polvo|granulado|wg|wp|sobre)\b/.test(todo)) return 'polvo'
+  return 'otro'
+}

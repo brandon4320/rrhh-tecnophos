@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
-  ArrowDown, ArrowUp, Bell, CheckCircle, ClockCountdown, Flask, MagnifyingGlass, Paperclip, Plus, Truck, WarningCircle, Wrench,
+  ArrowDown, ArrowUp, Bell, ListChecks, CheckCircle, ClockCountdown, Flask, MagnifyingGlass, Paperclip, Plus, Truck, WarningCircle, Wrench,
 } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { coincide } from '@/lib/texto'
@@ -12,8 +12,8 @@ import { hoyClave } from '@/modules/stock/reglas'
 import {
   ESTADOS, TIPOS, calcularStock, cierresPorReferencia, codigoTrabajo, diasEntre, enCamino, enTrabajos, estadoMovimiento,
   estadoTrabajo, fmtCantidad, fmtFecha, fmtNumero, materialDeTrabajos, ordenarRecientes, pendientes, resumenMes, stockDe,
-  sumaEn, textoBuscable, unidadDe, usadoDe, vigentes,
-  type AgroDeposito, type AgroMovimiento, type AgroProducto, type AgroTrabajo, type EstadoMovimiento, type TipoAlta,
+  sumaEn, textoBuscable, unidadDe, usadoDe, vigentes, FORMAS, formaDe,
+  type AgroDeposito, type AgroMovimiento, type AgroProducto, type AgroTrabajo, type EstadoMovimiento, type FormaProducto, type TipoAlta,
   type TipoMovimiento,
 } from '@/modules/agroquimicos/reglas'
 import { inputCls, segBtn } from '../stock/estilos'
@@ -43,7 +43,7 @@ interface Props {
 type HojaAbierta =
   | { que: 'trabajo'; trabajo: AgroTrabajo | null; producto?: string }
   | { que: 'cerrar'; trabajo: AgroTrabajo }
-  | { que: 'mov'; tipos: TipoAlta[]; titulo: string; producto?: string }
+  | { que: 'mov'; tipos: TipoAlta[]; titulo: string; producto?: string; todos?: boolean }
   | { que: 'recibir'; mov: AgroMovimiento }
   | null
 
@@ -77,6 +77,19 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
   const enTrab = useMemo(() => enTrabajos(trabajos, movimientos), [trabajos, movimientos])
   const camino = useMemo(() => enCamino(movimientos), [movimientos])
   const hoy = hoyClave()
+  // Lo ya escrito antes, lo más reciente primero: se ofrece al tipear (fricción cero).
+  const sugerencias = useMemo(() => {
+    const unicos = (xs: (string | null)[]) => [...new Set(xs.map((x) => x?.trim()).filter((x): x is string => !!x))].slice(0, 40)
+    const ts = [...trabajos].sort((a, b) => b.orden - a.orden)
+    const ms = ordenarRecientes(vigentes(movimientos))
+    return {
+      lugar: unicos(ts.map((t) => t.lugar)),
+      cliente: unicos([...ts.map((t) => t.cliente), ...ms.filter((m) => m.tipo === 'venta').map((m) => m.contraparte)]),
+      aplicador: unicos(ts.map((t) => t.aplicador)),
+      compra: unicos(ms.filter((m) => m.tipo === 'compra').map((m) => m.contraparte)),
+      venta: unicos([...ms.filter((m) => m.tipo === 'venta').map((m) => m.contraparte), ...ts.map((t) => t.cliente)]),
+    }
+  }, [trabajos, movimientos])
 
   const abiertos = useMemo(
     () => trabajos.filter((t) => estadoTrabajo(t) === 'abierto' && deps.includes(t.empresa_id)).sort((a, b) => (a.fecha === b.fecha ? a.orden - b.orden : a.fecha < b.fecha ? -1 : 1)),
@@ -128,8 +141,10 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
     cambiarUrl('vista', v === 'movimientos' ? v : null)
   }
 
+  // Nada cargado todavía en estas sedes: lo primero es cargar lo que ya hay en el depósito.
+  const arranque = !trabajos.some((t) => deps.includes(t.empresa_id)) && !movimientos.some((m) => !m.anulado_at && m.lineas.some((l) => deps.includes(l.empresa_id)))
   const subtitulo = [
-    `${abiertos.length} ${abiertos.length === 1 ? 'trabajo abierto' : 'trabajos abiertos'}`,
+    arranque ? 'Todavía no hay nada cargado' : abiertos.length ? `${abiertos.length} ${abiertos.length === 1 ? 'trabajo abierto' : 'trabajos abiertos'}` : 'Ningún trabajo abierto',
     atencion.recibir.length > 0 && `${atencion.recibir.length} ${atencion.recibir.length === 1 ? 'envío' : 'envíos'} para recibir`,
   ].filter(Boolean)
 
@@ -148,21 +163,36 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Button onClick={() => setHoja({ que: 'trabajo', trabajo: null })} className="col-span-2 max-sm:h-12 sm:order-last">
-            <Plus weight="bold" /> Nuevo trabajo
-          </Button>
-          {compraAlguno && (
-            <Button variant="outline" onClick={() => setHoja({ que: 'mov', tipos: ['compra'], titulo: 'Entrada' })} className="max-sm:h-12">
-              <ArrowDown /> Entrada
-            </Button>
+          {arranque ? (
+            <>
+              <Button onClick={() => setHoja({ que: 'mov', tipos: ['ajuste'], titulo: 'Cargar lo que hay', todos: true })} className="col-span-2 max-sm:h-12 sm:order-last">
+                <ListChecks weight="bold" /> Cargar lo que hay
+              </Button>
+              {compraAlguno && (
+                <Button variant="outline" onClick={() => setHoja({ que: 'mov', tipos: ['compra'], titulo: 'Entrada' })} className="col-span-2 max-sm:h-12 sm:col-span-1">
+                  <ArrowDown /> Entrada
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <Button onClick={() => setHoja({ que: 'trabajo', trabajo: null })} className="col-span-2 max-sm:h-12 sm:order-last">
+                <Plus weight="bold" /> Nuevo trabajo
+              </Button>
+              {compraAlguno && (
+                <Button variant="outline" onClick={() => setHoja({ que: 'mov', tipos: ['compra'], titulo: 'Entrada' })} className="max-sm:h-12">
+                  <ArrowDown /> Entrada
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => setHoja({ que: 'mov', tipos: ['venta', 'envio'], titulo: 'Salida' })}
+                className={cn('max-sm:h-12', !compraAlguno && 'col-span-2')}
+              >
+                <ArrowUp /> Salida
+              </Button>
+            </>
           )}
-          <Button
-            variant="outline"
-            onClick={() => setHoja({ que: 'mov', tipos: ['venta', 'envio'], titulo: 'Salida' })}
-            className={cn('max-sm:h-12', !compraAlguno && 'col-span-2')}
-          >
-            <ArrowUp /> Salida
-          </Button>
         </div>
       </div>
 
@@ -204,13 +234,11 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
             className="max-lg:order-3 lg:col-span-2"
             abiertos={abiertos}
             cerrados={cerrados}
-            material={material}
             movimientos={movimientos}
             trabajos={trabajos}
             productos={activos}
             stock={stock}
             enTrab={enTrab}
-            camino={camino}
             deps={deps}
             hoy={hoy}
             onProducto={setViendoProducto}
@@ -368,6 +396,7 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
           productos={activos}
           stock={stock}
           productoInicial={hoja.producto}
+          sugerencias={sugerencias}
           onCerrar={cerrarHoja}
           onGuardado={guardado}
         />
@@ -392,6 +421,8 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
           titulo={hoja.titulo}
           depositoInicial={depositoNuevo}
           productoInicial={hoja.producto}
+          sugerencias={{ compra: sugerencias.compra, venta: sugerencias.venta }}
+          todos={hoja.todos}
           onCerrar={cerrarHoja}
           onGuardado={guardado}
         />
@@ -592,73 +623,70 @@ function TarjetaTrabajo({
 }
 
 function Kpis({
-  className, abiertos, cerrados, material, movimientos, trabajos, productos, stock, enTrab, camino, deps, hoy, onProducto,
+  className, abiertos, cerrados, movimientos, trabajos, productos, stock, enTrab, deps, hoy, onProducto,
 }: {
   className?: string
   abiertos: AgroTrabajo[]
   cerrados: AgroTrabajo[]
-  material: Map<string, { llevado: Record<string, number> }>
   movimientos: AgroMovimiento[]
   trabajos: AgroTrabajo[]
   productos: AgroProducto[]
   stock: Record<string, Record<string, number>>
   enTrab: Record<string, Record<string, number>>
-  camino: Record<string, Record<string, number>>
   deps: string[]
   hoy: string
   onProducto: (p: AgroProducto) => void
 }) {
+  // Sin nada cargado en estas sedes no hay qué contar: la fila no aparece.
+  const hayAlgo = trabajos.some((t) => deps.includes(t.empresa_id)) || movimientos.some((m) => !m.anulado_at && m.lineas.some((l) => deps.includes(l.empresa_id)))
+  if (!hayAlgo) return null
+
   const mes = hoy.slice(0, 7)
   const nombreMes = new Intl.DateTimeFormat('es-AR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`))
   const r = resumenMes(movimientos, trabajos, mes, deps)
-  const afuera = new Set(abiertos.flatMap((t) => Object.keys(material.get(t.id)?.llevado ?? {}))).size
   const masViejo = abiertos[0]
 
-  // El protagonista: el producto con más material afuera en trabajos; si no hay, el de más stock.
-  const total = (p: AgroProducto) => deps.reduce((a, d) => a + Math.max(0, stockDe(stock, p.id, d)), 0)
-  const prota =
-    [...productos].sort((a, b) => sumaEn(enTrab, b.id, deps) - sumaEn(enTrab, a.id, deps) || total(b) - total(a))[0] ?? null
-  const enDep = prota ? Math.max(0, deps.reduce((a, d) => a + stockDe(stock, prota.id, d), 0)) : 0
-  const enTr = prota ? sumaEn(enTrab, prota.id, deps) : 0
-  const enCa = prota ? sumaEn(camino, prota.id, deps) : 0
-  const suma = enDep + enTr + enCa || 1
+  // Lo que está afuera ahora, de más a menos (hasta 3), con cuánto queda en el depósito.
+  const afuera = productos
+    .map((p) => ({ p, tr: sumaEn(enTrab, p.id, deps), dep: Math.max(0, deps.reduce((a, d) => a + stockDe(stock, p.id, d), 0)) }))
+    .filter((f) => f.tr > 0)
+    .sort((a, b) => b.tr / (b.tr + b.dep) - a.tr / (a.tr + a.dep))
+  const vista = afuera.slice(0, 3)
 
   return (
     <div className={cn('grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)]', className)}>
-      <Kpi rotulo="Trabajos abiertos" cifra={abiertos.length} pie={afuera ? `${afuera} ${afuera === 1 ? 'producto' : 'productos'} afuera` : 'Nada afuera'} sub={masViejo ? `El más viejo desde el ${fmtFecha(masViejo.fecha).slice(0, 5)}` : undefined} />
-      <div className="col-span-2 min-w-0 rounded-[20px] bg-muted p-1 lg:col-span-1 max-lg:order-first">
+      <Kpi rotulo="Trabajos abiertos" cifra={abiertos.length} pie={masViejo ? `El más viejo desde el ${fmtFecha(masViejo.fecha).slice(0, 5)}` : 'Ninguno abierto'} />
+      <div className="col-span-2 flex min-w-0 flex-col rounded-[20px] bg-muted p-1 lg:col-span-1 max-lg:order-first">
         <div className="flex h-9 items-center gap-2 px-3">
           <Flask size={16} className="text-muted-foreground" aria-hidden />
-          {prota ? (
-            <button type="button" onClick={() => onProducto(prota)} className="min-w-0 truncate text-sm font-medium text-foreground hover:underline">
-              {prota.nombre}
-            </button>
+          <span className="text-sm font-medium text-foreground">En trabajos ahora</span>
+          {afuera.length > 0 && <span className="text-sm text-muted-foreground tabular-nums">{afuera.length}</span>}
+        </div>
+        <div className="flex-1 rounded-[16px] border border-border bg-card px-4 py-3">
+          {vista.length === 0 ? (
+            <p className="text-sm text-texto-2">Nada afuera: todo está en el depósito.</p>
           ) : (
-            <span className="text-sm font-medium text-foreground">Producto</span>
+            <ul className="space-y-2.5">
+              {vista.map(({ p, tr, dep }) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => onProducto(p)} className="w-full text-left">
+                    <span className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="min-w-0 truncate font-medium text-foreground">{p.nombre}</span>
+                      <span className="shrink-0 tabular-nums text-azul">
+                        {fmtCantidad(tr, p)}
+                        <span className="text-muted-foreground"> · quedan {fmtNumero(dep)}</span>
+                      </span>
+                    </span>
+                    <span className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <span className="h-full bg-[repeating-linear-gradient(135deg,var(--azul)_0_3px,transparent_3px_6px)]" style={{ width: `${(tr / (tr + dep)) * 100}%` }} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-        <div className="rounded-[16px] border border-border bg-card p-4">
-          {prota ? (
-            <>
-              <p className="flex items-baseline gap-1.5">
-                <span className="text-[32px] leading-none font-semibold tracking-[-0.03em] text-foreground tabular-nums">{fmtNumero(enDep)}</span>
-                <span className="text-sm text-muted-foreground">{unidadDe(prota, enDep)} en depósito</span>
-              </p>
-              <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                <div className="h-full bg-primary" style={{ width: `${(enDep / suma) * 100}%` }} />
-                <div className="h-full bg-[repeating-linear-gradient(135deg,var(--azul)_0_3px,transparent_3px_6px)]" style={{ width: `${(enTr / suma) * 100}%` }} />
-                <div className="h-full bg-warning/70" style={{ width: `${(enCa / suma) * 100}%` }} />
-              </div>
-              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-texto-2">
-                <Leyenda color="bg-primary">Depósito</Leyenda>
-                <Leyenda color="bg-azul">En trabajos {fmtNumero(enTr)}</Leyenda>
-                {enCa > 0 && <Leyenda color="bg-warning">En camino {fmtNumero(enCa)}</Leyenda>}
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">Cargá productos desde Catálogo.</p>
-          )}
-        </div>
+        {afuera.length > vista.length && <p className="px-3 py-2 text-xs text-texto-2">y {afuera.length - vista.length} más en la tabla de stock</p>}
       </div>
       <Kpi
         rotulo={`Cerrados en ${nombreMes}`}
@@ -667,15 +695,6 @@ function Kpis({
         sub={cerrados[0]?.fecha_cierre?.startsWith(mes) ? `Último: ${cerrados[0].lugar}` : undefined}
       />
     </div>
-  )
-}
-
-function Leyenda({ color, children }: { color: string; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={cn('size-2 rounded-full', color)} aria-hidden />
-      {children}
-    </span>
   )
 }
 
@@ -689,6 +708,15 @@ function Kpi({ rotulo, cifra, pie, sub }: { rotulo: string; cifra: number; pie: 
       </div>
       <p className="truncate px-3 py-2 text-xs text-texto-2">{pie}</p>
     </div>
+  )
+}
+
+/** Alguna sede da negativo aunque el total no: falta cargar algo (se arregla con Contar). */
+function Negativo() {
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-danger-subtle px-1.5 py-px align-middle text-xs font-medium text-danger-text">
+      <WarningCircle size={12} weight="fill" aria-hidden /> Revisar
+    </span>
   )
 }
 
@@ -723,17 +751,37 @@ function Stock({
   onCatalogo: () => void
 }) {
   const [q, setQ] = useState('')
-  const filas = productos
+  const [forma, setForma] = useState<FormaProducto | 'todas'>('todas')
+  const todas = productos
     .map((p) => {
       const dep = deps.reduce((a, d) => a + stockDe(stock, p.id, d), 0)
       const tr = sumaEn(enTrab, p.id, deps)
       const ca = sumaEn(camino, p.id, deps)
-      return { p, dep: Math.round(dep * 1000) / 1000, tr, ca, total: Math.round((dep + tr + ca) * 1000) / 1000 }
+      return {
+        p,
+        forma: formaDe(p),
+        dep: Math.round(dep * 1000) / 1000,
+        tr,
+        ca,
+        total: Math.round((dep + tr + ca) * 1000) / 1000,
+        neg: deps.some((d) => stockDe(stock, p.id, d) < 0),
+      }
     })
     // Un producto archivado sigue a la vista mientras tenga stock, algo afuera o un negativo.
     .filter((f) => (f.p.activo || f.dep !== 0 || f.tr || f.ca) && (!q.trim() || coincide(q, f.p.nombre, f.p.presentacion, f.p.rubro)))
+    .sort((x, y) => x.p.nombre.localeCompare(y.p.nombre, 'es') || (x.p.presentacion ?? '').localeCompare(y.p.presentacion ?? '', 'es'))
+  const conteo = (id: FormaProducto) => todas.filter((f) => f.forma === id).length
+  const formas = FORMAS.filter((f) => conteo(f.id) > 0)
+  const elegida = forma !== 'todas' && conteo(forma) === 0 ? 'todas' : forma
+  const grupos = formas
+    .filter((f) => elegida === 'todas' || f.id === elegida)
+    .map((f) => ({ ...f, filas: todas.filter((x) => x.forma === f.id) }))
+  const filas = grupos.flatMap((g) => g.filas)
+  const conTitulo = grupos.length > 1
   const hayTr = filas.some((f) => f.tr)
   const hayCa = filas.some((f) => f.ca)
+  const columnas = 2 + (hayTr ? 1 : 0) + (hayCa ? 1 : 0) + (hayTr || hayCa ? 1 : 0)
+  const detalle = (x: AgroProducto) => [x.presentacion, x.rubro].filter(Boolean).join(' · ')
 
   return (
     <Bandeja
@@ -748,11 +796,30 @@ function Stock({
       }
     >
       <div className="rounded-[16px] border border-border bg-card">
-        <div className="border-b border-divisor p-3">
+        <div className="flex flex-col gap-2.5 border-b border-divisor p-3">
           <div className="relative sm:max-w-xs">
             <MagnifyingGlass size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto" aria-label="Buscar producto" className={cn(inputCls, 'pl-9')} />
           </div>
+          {formas.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categoría">
+              {[{ id: 'todas' as const, label: 'Todos', n: todas.length }, ...formas.map((f) => ({ ...f, n: conteo(f.id) }))].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={elegida === f.id}
+                  onClick={() => setForma(f.id)}
+                  className={cn(
+                    'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors max-sm:h-10',
+                    elegida === f.id ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-texto-2 hover:bg-muted'
+                  )}
+                >
+                  {f.label}
+                  <span className={cn('tabular-nums', elegida === f.id ? 'opacity-70' : 'text-muted-foreground')}>{f.n}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {filas.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -770,43 +837,68 @@ function Stock({
                   {(hayTr || hayCa) && <th className="px-4 py-2.5 text-right font-medium">Total</th>}
                 </tr>
               </thead>
-              <tbody>
-                {filas.map(({ p, dep, tr, ca, total }) => (
-                  <tr key={p.id} onClick={() => onProducto(p)} className="cursor-pointer border-b border-divisor last:border-0 hover:bg-hover">
-                    <td className="px-4 py-2.5">
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onProducto(p) }} className={cn('text-left font-medium text-foreground', !p.activo && 'text-muted-foreground')}>
-                        {p.nombre}
-                        {!p.activo && <span className="ml-2 text-xs font-normal">archivado</span>}
-                      </button>
-                      {p.presentacion && <p className="text-xs text-muted-foreground">{p.presentacion}</p>}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums"><Cifra n={dep} p={p} fuerte={!hayTr && !hayCa} /></td>
-                    {hayTr && <td className="px-3 py-2.5 text-right text-azul tabular-nums">{tr ? fmtNumero(tr) : <span className="text-muted-foreground">—</span>}</td>}
-                    {hayCa && <td className="px-3 py-2.5 text-right text-warning-text tabular-nums">{ca ? fmtNumero(ca) : <span className="text-muted-foreground">—</span>}</td>}
-                    {(hayTr || hayCa) && <td className="px-4 py-2.5 text-right tabular-nums"><Cifra n={total} p={p} fuerte /></td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <ul className="divide-y divide-divisor md:hidden">
-              {filas.map(({ p, dep, tr, ca }) => (
-                <li key={p.id}>
-                  <button type="button" onClick={() => onProducto(p)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-hover">
-                    <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate text-sm font-medium text-foreground', !p.activo && 'text-muted-foreground')}>{p.nombre}</span>
-                      {(tr > 0 || ca > 0) && (
-                        <span className="block truncate text-xs">
-                          {tr > 0 && <span className="text-azul">{fmtNumero(tr)} en trabajos</span>}
-                          {tr > 0 && ca > 0 && <span className="text-muted-foreground"> · </span>}
-                          {ca > 0 && <span className="text-warning-text">{fmtNumero(ca)} en camino</span>}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-right tabular-nums"><Cifra n={dep} p={p} fuerte /></span>
-                  </button>
-                </li>
+              {grupos.map((g) => (
+                <tbody key={g.id}>
+                  {conTitulo && (
+                    <tr className="border-b border-divisor bg-muted/60">
+                      <th colSpan={columnas} scope="colgroup" className="px-4 py-1.5 text-left text-xs font-medium text-texto-2">
+                        {g.label} <span className="font-normal text-muted-foreground tabular-nums">{g.filas.length}</span>
+                      </th>
+                    </tr>
+                  )}
+                  {g.filas.map(({ p, dep, tr, ca, total, neg }) => (
+                    <tr key={p.id} onClick={() => onProducto(p)} className="cursor-pointer border-b border-divisor hover:bg-hover">
+                      <td className="px-4 py-2.5">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); onProducto(p) }} className={cn('text-left font-medium text-foreground', !p.activo && 'text-muted-foreground')}>
+                          {p.nombre}
+                          {neg && <Negativo />}
+                          {!p.activo && <span className="ml-2 text-xs font-normal">archivado</span>}
+                        </button>
+                        {detalle(p) && <p className="text-xs text-muted-foreground">{detalle(p)}</p>}
+                      </td>
+                      <td className="px-3 py-2.5 text-right tabular-nums"><Cifra n={dep} p={p} fuerte={!hayTr && !hayCa} /></td>
+                      {hayTr && <td className="px-3 py-2.5 text-right text-azul tabular-nums">{tr ? fmtNumero(tr) : <span className="text-muted-foreground">—</span>}</td>}
+                      {hayCa && <td className="px-3 py-2.5 text-right text-warning-text tabular-nums">{ca ? fmtNumero(ca) : <span className="text-muted-foreground">—</span>}</td>}
+                      {(hayTr || hayCa) && <td className="px-4 py-2.5 text-right tabular-nums"><Cifra n={total} p={p} fuerte /></td>}
+                    </tr>
+                  ))}
+                </tbody>
               ))}
-            </ul>
+            </table>
+            <div className="md:hidden">
+              {grupos.map((g) => (
+                <section key={g.id} aria-label={g.label}>
+                  {conTitulo && (
+                    <h3 className="border-b border-divisor bg-muted/60 px-4 py-1.5 text-xs font-medium text-texto-2">
+                      {g.label} <span className="font-normal text-muted-foreground tabular-nums">{g.filas.length}</span>
+                    </h3>
+                  )}
+                  <ul className="divide-y divide-divisor border-b border-divisor">
+                    {g.filas.map(({ p, dep, tr, ca, neg }) => (
+                      <li key={p.id}>
+                        <button type="button" onClick={() => onProducto(p)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left active:bg-hover">
+                          <span className="min-w-0 flex-1">
+                            <span className={cn('block text-sm font-medium text-foreground', !p.activo && 'text-muted-foreground')}>
+                              {p.nombre}
+                              {neg && <Negativo />}
+                            </span>
+                            {detalle(p) && <span className="block truncate text-xs text-muted-foreground">{detalle(p)}</span>}
+                            {(tr > 0 || ca > 0) && (
+                              <span className="block truncate text-xs">
+                                {tr > 0 && <span className="text-azul">{fmtNumero(tr)} en trabajos</span>}
+                                {tr > 0 && ca > 0 && <span className="text-muted-foreground"> · </span>}
+                                {ca > 0 && <span className="text-warning-text">{fmtNumero(ca)} en camino</span>}
+                              </span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-right tabular-nums"><Cifra n={dep} p={p} fuerte /></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
           </>
         )}
       </div>

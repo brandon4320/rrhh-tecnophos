@@ -17,7 +17,7 @@ import {
 } from '@/modules/agroquimicos/reglas'
 import { inputCls, labelCls, segBtn } from '../stock/estilos'
 import { corto } from './AgroquimicosClient'
-import { Lineas, lineasListas, type Linea } from './Lineas'
+import { Lineas, Sugerencias, lineasListas, type Linea } from './Lineas'
 
 const ACEPTA = 'image/*,application/pdf,.heic,.heif'
 
@@ -76,6 +76,9 @@ interface Props {
   titulo: string
   depositoInicial?: string | null
   productoInicial?: string | null
+  sugerencias?: { compra: string[]; venta: string[] }
+  /** Carga inicial: todos los productos ya listados, se completa solo lo que hay. */
+  todos?: boolean
   onCerrar: () => void
   onGuardado: () => void
 }
@@ -85,7 +88,7 @@ interface Props {
  * quién compra, el depósito y, en el conteo, calcula la diferencia contra el stock del
  * momento). Los comprobantes se suben después, porque cuelgan del movimiento ya guardado.
  */
-export default function MovimientoHoja({ depositos, mios, productos, stock, tipos: permitidos, titulo, depositoInicial, productoInicial, onCerrar, onGuardado }: Props) {
+export default function MovimientoHoja({ depositos, mios, productos, stock, tipos: permitidos, titulo, depositoInicial, productoInicial, sugerencias, todos, onCerrar, onGuardado }: Props) {
   const [supabase] = useState(() => createClient())
   // Solo los depósitos de la persona donde se puede cargar alguno de estos tipos (Necochea no compra).
   const propios = depositos.filter((d) => mios.includes(d.empresa_id) && tiposPara(d).some((t) => permitidos.includes(t)))
@@ -99,7 +102,9 @@ export default function MovimientoHoja({ depositos, mios, productos, stock, tipo
   const [destinoElegido, setDestino] = useState('')
   const destinoId = destinos.some((d) => d.empresa_id === destinoElegido) ? destinoElegido : destinos[0]?.empresa_id ?? ''
   const [cab, setCab] = useState({ fecha: hoyClave(), contraparte: '', comprobante: '', notas: '' })
-  const [lineas, setLineas] = useState<Linea[]>([{ key: 1, producto_id: productoInicial ?? '', cantidad: '' }])
+  const [lineas, setLineas] = useState<Linea[]>(() =>
+    todos && productos.length ? productos.map((p, i) => ({ key: i + 1, producto_id: p.id, cantidad: '' })) : [{ key: 1, producto_id: productoInicial ?? '', cantidad: '' }]
+  )
   const [archivos, setArchivos] = useState<File[]>([])
   const [guardando, setGuardando] = useState(false)
 
@@ -156,7 +161,7 @@ export default function MovimientoHoja({ depositos, mios, productos, stock, tipo
 
   return (
     <Hoja abierta onCerrar={onCerrar} etiqueta={{ id: 'hoja-agro-mov' }} ancho={560}>
-      <HojaCabecera tituloId="hoja-agro-mov" rotulo={corto(deposito?.nombre ?? 'Agroquímicos')} titulo={tipos.length > 1 ? titulo : TIPOS[tipo].label} onCerrar={onCerrar} />
+      <HojaCabecera tituloId="hoja-agro-mov" rotulo={corto(deposito?.nombre ?? 'Agroquímicos')} titulo={tipos.length > 1 || todos ? titulo : TIPOS[tipo].label} onCerrar={onCerrar} />
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-5">
         {propios.length === 0 && (
           <p className="rounded-xl bg-muted px-3 py-2.5 text-sm text-texto-2">Ninguno de tus depósitos compra a proveedores: lo que entra llega por envío.</p>
@@ -188,7 +193,8 @@ export default function MovimientoHoja({ depositos, mios, productos, stock, tipo
           {contra && (
             <div className="sm:col-span-2">
               <label htmlFor="ag-contra" className={labelCls}>{contra.label}</label>
-              <input id="ag-contra" placeholder={contra.placeholder} className={inputCls} {...campo('contraparte')} />
+              <input id="ag-contra" placeholder={contra.placeholder} className={inputCls} list="ag-contra-lista" autoComplete="off" {...campo('contraparte')} />
+              <Sugerencias id="ag-contra-lista" valores={tipo === 'compra' ? sugerencias?.compra : sugerencias?.venta} />
             </div>
           )}
           {tipo === 'envio' && (

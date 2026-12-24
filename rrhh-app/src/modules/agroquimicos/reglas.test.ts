@@ -4,6 +4,7 @@ import {
   parseCantidad, pathAdjunto, pendientes, plural, stockDe, tiposPara, unidadDe, validarAdjunto,
   codigoTrabajo, diasEntre, enCamino, enTrabajos, estadoTrabajo, materialDeTrabajos, resumenMes, sumaEn, usadoDe, vuelveAlCerrar,
   type AgroMovimiento, type AgroTrabajo,
+  formaDe,
 } from './reglas'
 
 const BB = 'bb', ROS = 'ros', NEC = 'nec'
@@ -219,5 +220,23 @@ describe('trabajos', () => {
     expect(diasEntre('2026-11-28', '2026-12-03')).toBe(5)
     const r = resumenMes(movs, [trabajo(T2, { cerrado_at: 'x', fecha_cierre: '2026-12-05' })], '2026-12', [BB])
     expect(r).toEqual({ compras: 1, ventas: 0, envios: 0, cerrados: 1 })
+  })
+})
+
+describe('formaDe', () => {
+  const p = (nombre: string, presentacion: string | null, unidad: 'kg' | 'l' | 'unidad', envase: string | null = null) => ({ nombre, presentacion, unidad, envase })
+  it('separa líquidos aunque se cuenten por caja o tambor', () => {
+    expect(formaDe(p('Kurafos 50', 'Tambor 200 L', 'unidad', 'tambor'))).toBe('liquido')
+    expect(formaDe(p('Deltaglex 1,5 EC', 'Caja 12 × 1 L', 'unidad', 'caja'))).toBe('liquido')
+    expect(formaDe(p('Glifosato 54 %', null, 'l'))).toBe('liquido')
+  })
+  it('fumigantes sólidos, polvo y gas', () => {
+    expect(formaDe(p('Quickphos tabletas (fosfuro de aluminio 57 %)', 'Tarro 1,5 kg · caja de 14', 'unidad', 'tarro'))).toBe('solido')
+    expect(formaDe(p('Quickphos bolsitas', 'Bolsita 204 g · caja de 70', 'unidad', 'bolsita'))).toBe('solido')
+    expect(formaDe(p('Metsulfurón 60 %', 'Sobre 100 g', 'kg'))).toBe('polvo')
+    expect(formaDe(p('Fosfuro de hidrógeno', 'Cilindro 22 kg', 'unidad', 'cilindro'))).toBe('gas')
+  })
+  it('lo que no se reconoce va a Otros', () => {
+    expect(formaDe(p('Etiquetas de seguridad', null, 'unidad'))).toBe('otro')
   })
 })

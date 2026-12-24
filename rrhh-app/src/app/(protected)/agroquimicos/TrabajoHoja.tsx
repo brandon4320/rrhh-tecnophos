@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Info } from '@phosphor-icons/react'
@@ -15,7 +16,7 @@ import {
 } from '@/modules/agroquimicos/reglas'
 import { inputCls, labelCls, segBtn } from '../stock/estilos'
 import { corto } from './AgroquimicosClient'
-import { Lineas, lineasListas, type Linea } from './Lineas'
+import { Lineas, Sugerencias, lineasListas, type Linea } from './Lineas'
 
 interface Props {
   /** Llevar más a este trabajo; sin trabajo, abre uno nuevo. */
@@ -25,6 +26,7 @@ interface Props {
   productos: AgroProducto[]
   stock: Record<string, Record<string, number>>
   productoInicial?: string
+  sugerencias?: { lugar: string[]; cliente: string[]; aplicador: string[] }
   onCerrar: () => void
   onGuardado: () => void
 }
@@ -34,8 +36,9 @@ interface Props {
  * El material sale del depósito y queda "en trabajos" hasta cerrarlo. Una sola llamada:
  * agro_trabajo_abrir / agro_trabajo_llevar (la base controla depósito y fechas).
  */
-export default function TrabajoHoja({ trabajo, propios, depositoInicial, productos, stock, productoInicial, onCerrar, onGuardado }: Props) {
+export default function TrabajoHoja({ trabajo, propios, depositoInicial, productos, stock, productoInicial, sugerencias, onCerrar, onGuardado }: Props) {
   const [supabase] = useState(() => createClient())
+  const router = useRouter()
   const nuevo = !trabajo
   const [empresaId, setEmpresaId] = useState(trabajo?.empresa_id ?? depositoInicial ?? propios[0]?.empresa_id ?? '')
   const deposito = propios.find((d) => d.empresa_id === empresaId) ?? null
@@ -55,12 +58,27 @@ export default function TrabajoHoja({ trabajo, propios, depositoInicial, product
     setGuardando(true)
     try {
       const db = adb(supabase)
-      const { error } = nuevo
+      const { data: nuevoId, error } = nuevo
         ? await db.rpc('agro_trabajo_abrir', { p: { empresa_id: empresaId, ...cab, lineas: listas } })
         : await db.rpc('agro_trabajo_llevar', { p_trabajo: trabajo.id, p_fecha: cab.fecha, p_lineas: listas, p_notas: cab.notas })
       if (error) throw error
       toast.success(nuevo ? `Trabajo abierto: ${cab.lugar.trim()}` : `Material sumado a ${trabajo.lugar}`, {
         description: 'Queda en trabajos hasta que lo cierres.',
+        duration: 8000,
+        action:
+          nuevo && typeof nuevoId === 'string'
+            ? {
+                label: 'Deshacer',
+                onClick: async () => {
+                  const { error: e2 } = await adb(supabase).rpc('agro_trabajo_anular', { p_trabajo: nuevoId, p_motivo: 'Deshecho al abrirlo' })
+                  if (e2) toast.error(mensajeAgro(e2, 'deshacer'))
+                  else {
+                    toast.success('Trabajo deshecho: el material volvió al depósito')
+                    router.refresh()
+                  }
+                },
+              }
+            : undefined,
       })
       onGuardado()
     } catch (e) {
@@ -98,15 +116,18 @@ export default function TrabajoHoja({ trabajo, propios, depositoInicial, product
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor="tr-lugar" className={labelCls}>Buque, silo o lugar</label>
-              <input id="tr-lugar" placeholder="MV Ocean Grace · Puerto Ing. White" className={inputCls} autoFocus {...campo('lugar')} />
+              <input id="tr-lugar" placeholder="MV Ocean Grace · Puerto Ing. White" className={inputCls} autoFocus list="tr-lugar-lista" autoComplete="off" {...campo('lugar')} />
+              <Sugerencias id="tr-lugar-lista" valores={sugerencias?.lugar} />
             </div>
             <div>
               <label htmlFor="tr-cliente" className={labelCls}>Cliente</label>
-              <input id="tr-cliente" placeholder="Cargill, ACA, Bunge…" className={inputCls} {...campo('cliente')} />
+              <input id="tr-cliente" placeholder="Cargill, ACA, Bunge…" className={inputCls} list="tr-cliente-lista" autoComplete="off" {...campo('cliente')} />
+              <Sugerencias id="tr-cliente-lista" valores={sugerencias?.cliente} />
             </div>
             <div>
               <label htmlFor="tr-aplicador" className={labelCls}>Aplicador</label>
-              <input id="tr-aplicador" placeholder="Quién lo lleva" className={inputCls} {...campo('aplicador')} />
+              <input id="tr-aplicador" placeholder="Quién lo lleva" className={inputCls} list="tr-aplicador-lista" autoComplete="off" {...campo('aplicador')} />
+              <Sugerencias id="tr-aplicador-lista" valores={sugerencias?.aplicador} />
             </div>
           </div>
         )}
@@ -149,3 +170,4 @@ export default function TrabajoHoja({ trabajo, propios, depositoInicial, product
     </Hoja>
   )
 }
+
