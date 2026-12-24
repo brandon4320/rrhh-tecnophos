@@ -1,6 +1,5 @@
 import {
   Bell,
-  Boat,
   Bulldozer,
   Certificate,
   ClockCountdown,
@@ -22,7 +21,6 @@ import {
   type Icon,
 } from '@phosphor-icons/react'
 import { ENLACES_ARCOR } from '@/modules/arcor/enlaces'
-import { llevaPestcontrol } from '@/modules/pestcontrol/reglas'
 
 export type Item = { key: string; label: string; href: string; icon: Icon; active: boolean; external?: boolean; cuenta?: number; ojo?: boolean }
 export type Grupo = { titulo: string | null; items: Item[] }
@@ -52,7 +50,7 @@ export interface EntradaMenu {
  * entre esas (`ElegirEmpresa`); nunca se entra sola en una empresa que no se eligió.
  */
 export function armarMenu(e: EntradaMenu): Grupo[] {
-  const { pathname, una, sesion } = e
+  const { pathname, una } = e
   if (e.arcor) {
     return [
       {
@@ -76,7 +74,6 @@ export function armarMenu(e: EntradaMenu): Grupo[] {
   // y se distinguen por ?vista= (mismo criterio que `empresa/[slug]/page.tsx`).
   const enEmpresa = !!una && pathname === `/empresa/${una.slug}`
   const enDocumentacion = e.vista === 'documentacion'
-  const conPestcontrol = sesion.vePestcontrol && (una ? llevaPestcontrol(una) : e.vistas.some(llevaPestcontrol))
 
   return [
     {
@@ -114,9 +111,6 @@ export function armarMenu(e: EntradaMenu): Grupo[] {
         // escrito a mano en el menú que haya que recordar si mañana compran una.
         { key: 'palas', label: 'Palas cargadoras', href: de('/palas'), icon: Bulldozer, active: pathname.startsWith('/palas') },
         { key: 'stock', label: 'Stock', href: de('/stock'), icon: Package, active: pathname.startsWith('/stock') },
-        // Stock de fumigación de barcos: solo en las empresas que lo llevan y para quien tiene
-        // `ve_pestcontrol`, igual que la RLS de la migración 37.
-        ...(conPestcontrol ? [{ key: 'pestcontrol', label: 'Pestcontrol', href: de('/pestcontrol'), icon: Boat, active: pathname.startsWith('/pestcontrol') }] : []),
       ],
     },
     ...administracion(e),

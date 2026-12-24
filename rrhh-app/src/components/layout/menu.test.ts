@@ -25,7 +25,7 @@ describe('armarMenu: mismo menú con una o varias empresas', () => {
     expect(forma(base)).toEqual([
       [null, ['Inicio', 'Empleados', 'Vencimientos', 'Firmas']],
       ['Documentación', ['Habilitaciones', 'Mensual', 'Armar carpeta']],
-      ['Recursos', ['Flota', 'Palas cargadoras', 'Stock', 'Pestcontrol']],
+      ['Recursos', ['Flota', 'Palas cargadoras', 'Stock']],
     ])
   })
 
@@ -33,7 +33,7 @@ describe('armarMenu: mismo menú con una o varias empresas', () => {
     expect(forma({ ...base, una: BB, vistas: [BB] })).toEqual([
       [null, ['Resumen', 'Empleados', 'Vencimientos', 'Firmas']],
       ['Documentación', ['Habilitaciones', 'Mensual', 'Armar carpeta']],
-      ['Recursos', ['Flota', 'Palas cargadoras', 'Stock', 'Pestcontrol']],
+      ['Recursos', ['Flota', 'Palas cargadoras', 'Stock']],
     ])
   })
 
@@ -45,12 +45,11 @@ describe('armarMenu: mismo menú con una o varias empresas', () => {
     expect(h.carpeta).toBe('/carpeta?empresa=adc,tecnophos-bahia-blanca')
     expect(h.palas).toBe('/palas?empresa=adc,tecnophos-bahia-blanca')
     expect(h.stock).toBe('/stock?empresa=adc,tecnophos-bahia-blanca')
-    expect(h.pestcontrol).toBe('/pestcontrol?empresa=adc,tecnophos-bahia-blanca')
   })
 
   it('con todas, sin ?empresa= (nunca una empresa que no se eligió)', () => {
     const h = hrefs(base)
-    for (const k of ['resumen', 'empleados', 'vencimientos', 'firmas', 'documentacion', 'documentos', 'carpeta', 'flota', 'palas', 'stock', 'pestcontrol']) {
+    for (const k of ['resumen', 'empleados', 'vencimientos', 'firmas', 'documentacion', 'documentos', 'carpeta', 'flota', 'palas', 'stock']) {
       expect(h[k]).not.toContain('empresa=')
     }
   })
@@ -72,12 +71,9 @@ describe('armarMenu: permisos', () => {
     expect(armarMenu({ ...sin, una: BB, vistas: [BB] })[0].items.map((it) => it.key)).toContain('firmas')
   })
 
-  it('Pestcontrol: con permiso y alguna empresa a la vista que lo lleve', () => {
+  it('Pestcontrol ya no está en el menú, ni con permiso', () => {
     const claves = (e: EntradaMenu) => armarMenu(e).flatMap((g) => g.items.map((it) => it.key))
-    expect(claves(base)).toContain('pestcontrol')
-    expect(claves({ ...base, vistas: [ADC], una: null })).not.toContain('pestcontrol')
-    expect(claves({ ...base, una: ADC, vistas: [ADC] })).not.toContain('pestcontrol')
-    expect(claves({ ...base, sesion: { ...base.sesion, vePestcontrol: false } })).not.toContain('pestcontrol')
+    expect(claves(base)).not.toContain('pestcontrol')
   })
 
   it('Administración solo para admin, igual con una o varias', () => {
