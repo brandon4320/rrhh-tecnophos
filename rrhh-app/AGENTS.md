@@ -238,12 +238,16 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   local + `router.refresh()`; `stock/page.tsx` remonta el client con `key={empresa.id}`.
   Migración 18: FK compuesta `(item_id, empresa_id) → stock_items` (el `empresa_id` denormalizado
   no puede apuntar a un ítem de otra empresa).
-  **Organización de la vista (2026-10-02)**: la mitad del catálogo son talles de una misma prenda
-  ("Camisa ADC T 36"… "T 54"), así que la ropa se muestra como **matriz prenda × talle** (una fila
-  por prenda, una columna por talle, una matriz por sistema letras/números) y el resto como tabla
-  plana `Ítem | Stock | Último movimiento` ordenada rojo → naranja → alfabético
-  (`agruparPrendas`/`matricesDePrendas`/`ordenarPorUrgencia`, con tests). La categoría es un filtro
-  (chips, ocultos si hay una sola). Un talle sin marcador "T" ("BOTINES SEGURIDAD 39") agrupa solo
+  **Organización de la vista (tarjetas, 24/12/2026, demo B elegida por Brandon)**: la mitad del
+  catálogo son talles de una misma prenda ("Camisa ADC T 36"… "T 54"). Cada prenda es una
+  **tarjeta** con sus talles como cuadraditos (solo los que existen; rojo sin stock, naranja en el
+  mínimo) y el resto de los ítems, una tarjeta con el número grande, ordenadas por urgencia
+  (`agruparPrendas`/`ordenarPorUrgencia`, con tests). Las tarjetas se agrupan por categoría (la ropa
+  arriba) y la categoría también es un filtro (chips, ocultos si hay una sola). Tocar un talle o una
+  tarjeta abre la **hoja** del ítem (`Inventario.tsx::HojaItem`: Entregar / Ingresar / Contar,
+  editar, archivar, historial). Un stock **negativo** se marca "Revisar" y su acción principal es
+  Contar (es un error de carga). "Para reponer" = sin stock, bajo el mínimo o negativo. Ya no hay
+  KPIs ni bloque "Hay que comprar" arriba: los totales del mes están en Movimientos. Un talle sin marcador "T" ("BOTINES SEGURIDAD 39") agrupa solo
   si 3+ ítems comparten la base normalizada (sin acentos ni "de"). Las prendas se **rotulan,
   nunca se fusionan**: cada celda es un ítem con su id, porque el ajuste por conteo escribe la
   diferencia contra el stock de UN ítem — una fila-prenda con stock sumado escribiría basura.
@@ -258,7 +262,7 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   caché `staleTimes`).
   El estado `sin_fecha` se rotula **"En cero"**, no "Sin alerta": solo ocurre con stock ≤ 0 y sin
   mínimo, o sea que la fila está vacía aunque nadie pidió que avise (y no entra en "hay que
-  comprar", por eso se cuenta aparte en el KPI "Sin stock").
+  comprar" ni en "Para reponer").
 - **Pestcontrol** (migración 37, 25/11/2026) — **SACADO DEL SISTEMA el 24/12/2026 (pedido de Brandon)**:
   ya no está en el menú y nadie tiene `ve_pestcontrol` (la página redirige al inicio). Las tablas y
   los movimientos cargados siguen en la DB, sin tocar. Lo de abajo queda como referencia. stock de insumos de fumigación de barcos de **Tecnophos
