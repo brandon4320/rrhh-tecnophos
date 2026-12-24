@@ -44,7 +44,7 @@ interface Props {
   /** Puede ver la sección Tecnophos - ARCOR (ver modules/arcor/acceso.ts). */
   arcor?: boolean
   /** superAdmin: admin sin empresa asignada (ve el Historial; misma regla que la RLS de `auditoria`). */
-  sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean }
+  sesion: { nombre: string | null; email: string | null; rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean; veAgro?: boolean }
   /** Lo último elegido según la cookie (el server la lee): el menú sale armado igual que en el navegador. */
   guardadaServidor?: string | null
   children: React.ReactNode
@@ -68,10 +68,10 @@ function guardarPreferencia(valor: string) {
  * Las de cada empresa (Mensual, Armar carpeta, Palas, Stock, Pestcontrol, Habilitaciones) también
  * entran: con varias piden elegir una entre esas (`ElegirEmpresa`).
  */
-const RUTAS_GLOBALES = ['/dashboard', '/empleados', '/vencimientos', '/flota', '/firmas', '/documentos', '/carpeta', '/palas', '/stock', '/pestcontrol', '/habilitaciones']
+const RUTAS_GLOBALES = ['/dashboard', '/empleados', '/vencimientos', '/flota', '/firmas', '/documentos', '/carpeta', '/palas', '/stock', '/pestcontrol', '/habilitaciones', '/agroquimicos']
 
 /** Pantallas que existen por empresa con `?empresa=slug`: cambiar de empresa te deja en la misma. */
-const RUTAS_POR_EMPRESA = ['/empleados', '/vencimientos', '/flota', '/firmas', '/stock', '/documentos', '/carpeta', '/palas']
+const RUTAS_POR_EMPRESA = ['/empleados', '/vencimientos', '/flota', '/firmas', '/stock', '/documentos', '/carpeta', '/palas', '/agroquimicos']
 
 /** Lo tildado se aplica después de un momento quieto (así prender dos no recarga dos veces), como en el CRM. */
 const ESPERA_SELECTOR = 650
@@ -586,6 +586,7 @@ function tituloDe(pathname: string, documentacion: boolean, arcor: boolean): str
     ['/habilitaciones', 'Habilitaciones'],
     ['/stock', 'Stock'],
     ['/pestcontrol', 'Pestcontrol'],
+    ['/agroquimicos', 'Agroquímicos'],
     ['/admin/empleados', 'Nuevo empleado'],
     ['/admin/usuarios', 'Usuarios'],
     ['/admin/historial', 'Historial'],

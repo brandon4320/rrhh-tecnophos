@@ -5,6 +5,7 @@ import {
   ClockCountdown,
   ClockCounterClockwise,
   FileZip,
+  Flask,
   FolderSimple,
   House,
   IdentificationBadge,
@@ -40,7 +41,7 @@ export interface EntradaMenu {
   paramVistas: string | null
   empleados: number
   vencidos: number
-  sesion: { rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean }
+  sesion: { rol: string; superAdmin?: boolean; veRecibos?: boolean; vePestcontrol?: boolean; veAccesos?: boolean; veAgro?: boolean }
 }
 
 /**
@@ -50,7 +51,7 @@ export interface EntradaMenu {
  * entre esas (`ElegirEmpresa`); nunca se entra sola en una empresa que no se eligió.
  */
 export function armarMenu(e: EntradaMenu): Grupo[] {
-  const { pathname, una } = e
+  const { pathname, una, sesion } = e
   if (e.arcor) {
     return [
       {
@@ -111,6 +112,9 @@ export function armarMenu(e: EntradaMenu): Grupo[] {
         // escrito a mano en el menú que haya que recordar si mañana compran una.
         { key: 'palas', label: 'Palas cargadoras', href: de('/palas'), icon: Bulldozer, active: pathname.startsWith('/palas') },
         { key: 'stock', label: 'Stock', href: de('/stock'), icon: Package, active: pathname.startsWith('/stock') },
+        // Stock de agroquímicos de Tecnophos (perfiles.agro_empresas, migración 49). Una sola
+        // pantalla para los depósitos de la persona: no depende de las empresas tildadas.
+        ...(sesion.veAgro ? [{ key: 'agroquimicos', label: 'Agroquímicos', href: '/agroquimicos', icon: Flask, active: pathname.startsWith('/agroquimicos') }] : []),
       ],
     },
     ...administracion(e),

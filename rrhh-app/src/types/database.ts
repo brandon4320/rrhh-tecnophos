@@ -898,6 +898,7 @@ export type Database = {
           empresa_acceso: string | null
           id: string
           nombre: string | null
+          agro_empresas: string[] | null
           recibos_empresas: string[] | null
           rol: string | null
           ve_accesos: boolean
@@ -908,6 +909,7 @@ export type Database = {
           empresa_acceso?: string | null
           id: string
           nombre?: string | null
+          agro_empresas?: string[] | null
           recibos_empresas?: string[] | null
           rol?: string | null
           ve_accesos?: boolean
@@ -918,6 +920,7 @@ export type Database = {
           empresa_acceso?: string | null
           id?: string
           nombre?: string | null
+          agro_empresas?: string[] | null
           recibos_empresas?: string[] | null
           rol?: string | null
           ve_accesos?: boolean
