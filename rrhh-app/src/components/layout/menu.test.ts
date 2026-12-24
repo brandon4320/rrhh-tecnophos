@@ -76,6 +76,15 @@ describe('armarMenu: permisos', () => {
     expect(claves(base)).not.toContain('pestcontrol')
   })
 
+  it('Agroquímicos solo con depósitos asignados (migración 49), igual con una o varias', () => {
+    const claves = (e: EntradaMenu) => armarMenu(e).flatMap((g) => g.items.map((it) => it.key))
+    expect(claves(base)).not.toContain('agroquimicos')
+    const con = { ...base, sesion: { ...base.sesion, veAgro: true } }
+    expect(claves(con)).toContain('agroquimicos')
+    expect(claves({ ...con, una: BB, vistas: [BB] })).toContain('agroquimicos')
+    expect(hrefs({ ...con, una: BB, vistas: [BB] }).agroquimicos).toBe('/agroquimicos')
+  })
+
   it('Administración solo para admin, igual con una o varias', () => {
     const admin = { ...base, sesion: { ...base.sesion, rol: 'admin', superAdmin: true } }
     expect(armarMenu(admin).at(-1)).toMatchObject({ titulo: 'Administración' })

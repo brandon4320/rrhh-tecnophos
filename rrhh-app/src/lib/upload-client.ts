@@ -308,3 +308,35 @@ export async function subirAdjuntoPestcontrol(file: File, movimientoId: string):
     },
   })
 }
+
+// ============================================================
+// Agroquímicos: remito, factura o foto de un movimiento de stock. Mismo circuito,
+// fila en agro_adjuntos (migración 49).
+// ============================================================
+export type AdjuntoAgro = AdjuntoPestcontrol
+
+export async function subirAdjuntoAgro(file: File, movimientoId: string): Promise<AdjuntoAgro> {
+  return subir(file, {
+    firmar: (f) =>
+      firmar({
+        recurso: 'agroquimicos',
+        movimientoId,
+        nombre: f.name,
+        mimeType: f.type || 'application/octet-stream',
+        sizeBytes: f.size,
+      }),
+    registrar: (f, path) =>
+      postJson<AdjuntoAgro>(
+        '/api/agroquimicos/adjuntos',
+        { movimientoId, path, nombre: f.name, mimeType: f.type || null, sizeBytes: f.size },
+        'adjunto',
+        `"${f.name}" se subió pero no se pudo registrar.`
+      ),
+    multipart: (f) => {
+      const fd = new FormData()
+      fd.append('file', f)
+      fd.append('movimientoId', movimientoId)
+      return postMultipart<AdjuntoAgro>('/api/agroquimicos/adjuntos', fd, 'adjunto', `No se pudo subir "${f.name}".`)
+    },
+  })
+}

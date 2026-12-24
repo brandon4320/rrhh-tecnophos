@@ -106,6 +106,7 @@ rrhh-app/src/
 ├── modules/comercial/              # queries/actions/tipos/reglas del CRM
 ├── modules/arcor/                  # reglas (puras, con tests) / queries / acceso / tipos del módulo ARCOR
 ├── modules/stock/reglas.ts         # stock = suma de movimientos; estado por mínimo; compras del mes (con tests)
+├── modules/agroquimicos/reglas.ts  # stock de agroquímicos de Tecnophos: saldo, pendientes, unidades (con tests)
 ├── modules/documentos/reglas.ts    # carpetas fijas del mes, completitud, estado del mes, claves R2 (con tests)
 ├── types/{index,database}.ts       # dominio + tipos generados de la DB
 supabase/                           # schema.sql + migraciones numeradas (ver §6)
@@ -281,6 +282,32 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   a todo admin y le tocó a Marcelo Arias). El estado real:
   `select nombre, ve_pestcontrol from perfiles`). `getSesion().vePestcontrol` espeja la RLS en el menú
   (Recursos → Pestcontrol). Las tablas no están en `database.ts`: `modules/pestcontrol/db.ts::pdb()` castea.
+- **Stock de agroquímicos** (migración 49, 24/12/2026, pedido de Agustín): `/agroquimicos` (Recursos →
+  Agroquímicos), stock de las tres sedes de **Tecnophos**. Cada sede es un DEPÓSITO
+  (`agro_depositos`, clave = `empresa_id`, sembrado por nombre); `compra` = compra a proveedor (Bahía
+  Blanca y Rosario sí, **Necochea no**; Necochea sí vende, envía, saca a trabajo y ajusta). Catálogo
+  único `agro_productos` (unidad `kg` | `l` | `unidad` + `envase`; se archiva, no se borra; la unidad no
+  cambia si ya tiene movimientos). Movimientos `agro_movimientos` + `agro_lineas` (cantidad con signo
+  y su depósito) + `agro_adjuntos` (R2 `agroquimicos/<movimiento>/`, que /api/archivo resuelve contra
+  `agro_adjuntos`; por eso `agroquimicos` es slug reservado y prefijo prohibido en `archivos`).
+  Tipos: compra, venta, envío, recepción, salida, devolución, ajuste. **Envío en dos pasos**: queda
+  "en tránsito" hasta que el depósito de destino lo recibe (lo que no llegó queda a la vista). **Salida
+  con interruptor `con_devolucion`**: sin él es consumo; con él queda "en trabajo" hasta cargar lo que
+  volvió (puede volver 0). El ajuste recibe lo CONTADO y guarda la diferencia contra el saldo del
+  momento. **El saldo nunca se guarda** (`modules/agroquimicos/reglas.ts`, con tests). Un error no se
+  edita: se **anula** (queda tachado con quién y por qué); un envío recibido o una salida devuelta se
+  anulan después de anular su cierre.
+  **Escritura SOLO por funciones SECURITY DEFINER** (`agro_registrar`, `agro_cerrar`, `agro_anular`)
+  que vuelven a verificar sesión, RRHH y depósito y cortan con SQLSTATE `AG001` + texto para mostrar
+  tal cual (`mensajeAgro`). Movimientos y líneas no tienen policies de escritura; el catálogo sí
+  (alta y edición para quien tenga algún depósito). **Acceso por persona y depósito**:
+  `perfiles.agro_empresas` (uuid[], NULL = nada) + RRHH; `getSesion().agroEmpresas` espeja la RLS en el
+  menú y la pantalla. Hoy solo el Administrador, en los tres. Gisela (Bahía Blanca) todavía no tiene
+  usuario; Rosario queda solo para el Administrador hasta que Ricardo tenga el suyo. Se asigna por SQL:
+  `update perfiles set agro_empresas = array[(select id from empresas where slug = 'tecnophos-bb')] where id = '<id>'`.
+  El depósito de destino ve el envío que le llega (y sus líneas) aunque sea de otra sede. El stock
+  arrancó en cero; los nombres del catálogo inicial salen de las facturas de compra de Bahía Blanca.
+  Pestcontrol es aparte (no comparte tablas). Verificación: `supabase/verificacion_rls_agroquimicos_2026_12_24.sql`.
 - **Planilla de accesos** (migración 43, 13/12/2026): `/accesos` (Administración → Accesos), donde
   Brandon y Agus Alvarez anotan a qué sistemas y funciones va a entrar cada persona en la intranet
   única. **Es una planilla: no cambia el permiso real de nadie en ningún sistema.** Tabla
@@ -779,7 +806,7 @@ Argentina. Patrones obligatorios:
 - **"Hoy" siempre en hora AR**: `diaClaveAR(new Date())` / `anioMesAR()` / `hoyClave()` /
   `mesActualInput()`. NUNCA `new Date().toISOString().slice(0,10)` ni `getMonth()` a secas
   para decidir un mes o una fecha por defecto (a las 21:00 AR ya es "mañana" en UTC).
-- Slugs de empresa reservados: `recibos`, `documentos`, `docs`, `flota` (migraciones 18 y 20 lo imponen).
+- Slugs de empresa reservados: `recibos`, `documentos`, `docs`, `flota`, `agroquimicos` (migraciones 18, 20 y 49 lo imponen).
 - `AppShell` recuerda lo elegido solo entre empresas y "todas"; el portal ARCOR nunca queda
   como preferido (si no, /dashboard mostraba la sidebar de ARCOR). En las pantallas que
   aceptan varias empresas (`RUTAS_GLOBALES`: /dashboard, /empleados, /vencimientos, /flota,

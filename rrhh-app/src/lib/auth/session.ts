@@ -31,6 +31,11 @@ export interface Sesion {
   vePestcontrol: boolean
   /** Puede usar la planilla de accesos (perfiles.ve_accesos; la RLS de la migración 43 lo exige). */
   veAccesos: boolean
+  /**
+   * Depósitos de agroquímicos (empresa_id de las sedes de Tecnophos) que esta persona ve y
+   * opera (perfiles.agro_empresas, migración 49; vacío = ninguno). Espeja la RLS en la UI.
+   */
+  agroEmpresas: string[]
 }
 
 /** Sesión actual (o null). Cacheada por request para no repetir queries. */
@@ -67,6 +72,9 @@ export const getSesion = cache(async (): Promise<Sesion | null> => {
       : [],
     vePestcontrol: (perfil as { ve_pestcontrol?: boolean }).ve_pestcontrol === true,
     veAccesos: (perfil as { ve_accesos?: boolean }).ve_accesos === true,
+    agroEmpresas: Array.isArray(perfil.agro_empresas)
+      ? (perfil.agro_empresas as string[])
+      : [],
   }
 })
 
