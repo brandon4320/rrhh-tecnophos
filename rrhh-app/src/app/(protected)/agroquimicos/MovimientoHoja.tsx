@@ -204,17 +204,16 @@ export default function MovimientoHoja({ depositos, mios, productos, stock, onCe
         </div>
 
         {tipo === 'salida' && (
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border px-3 py-2.5">
-            <input
-              type="checkbox"
-              role="switch"
-              aria-checked={conDevolucion}
-              checked={conDevolucion}
-              onChange={(e) => setConDevolucion(e.target.checked)}
-              className="size-4 accent-[var(--primary)]"
-            />
-            <span className="text-sm font-medium text-foreground">Con devolución</span>
-          </label>
+          <div>
+            <p className={labelCls}>¿Hay devolución?</p>
+            <div className="inline-flex gap-1 rounded-[12px] bg-muted p-1" role="group" aria-label="¿Hay devolución?">
+              {[false, true].map((v) => (
+                <button key={String(v)} type="button" aria-pressed={conDevolucion === v} onClick={() => setConDevolucion(v)} className={segBtn(conDevolucion === v)}>
+                  {v ? 'Sí, puede volver' : 'No, se consume'}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         <div className="overflow-x-auto rounded-xl border border-border">
