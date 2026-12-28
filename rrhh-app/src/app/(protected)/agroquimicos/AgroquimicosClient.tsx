@@ -139,6 +139,7 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
   const elegirVista = (v: 'tablero' | 'movimientos') => {
     setVista(v)
     cambiarUrl('vista', v === 'movimientos' ? v : null)
+    window.scrollTo({ top: 0 }) // la barra queda fija: cambiar de vista desde abajo empieza arriba
   }
 
   // Nada cargado todavía en estas sedes: lo primero es cargar lo que ya hay en el depósito.
@@ -196,7 +197,8 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* Sedes y vistas quedan fijas al bajar (en el celular no: ahí ocupan tres renglones). */}
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between md:sticky md:top-0 md:z-20 md:-mx-7 md:-mb-2 md:mt-2 md:bg-[color-mix(in_oklch,var(--panel)_88%,transparent)] md:px-7 md:py-2 md:backdrop-blur-[14px]">
         {propios.length > 1 ? (
           <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-muted p-1 sm:inline-flex" role="group" aria-label="Sede">
             {[{ empresa_id: 'todas', nombre: 'Todas' }, ...propios].map((d) => (
@@ -348,7 +350,7 @@ export default function AgroquimicosClient({ depositos, mios, productos, movimie
             />
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-4 max-lg:contents">
+          <aside className="flex min-w-0 flex-col gap-4 max-lg:contents lg:sticky lg:top-[68px] no-scrollbar lg:max-h-[calc(100dvh-84px)] lg:overflow-y-auto">
             <Bandeja className="max-lg:order-5" icono={<CheckCircle size={16} />} titulo="Trabajos cerrados" conteo={cerrados.length}>
               {cerrados.length === 0 ? (
                 <p className="rounded-[16px] bg-card px-4 py-3 text-sm text-muted-foreground">Todavía no se cerró ninguno.</p>
