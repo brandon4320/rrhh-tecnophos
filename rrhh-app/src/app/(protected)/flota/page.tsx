@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
 import { EstadoPill } from '@/components/ui/estado-pill'
+import { AgregarVehiculo } from './AgregarVehiculo'
 import { cargarFlota } from '@/modules/flota/queries'
 import { compararPorUrgencia, resumirVehiculo, type ResumenVehiculo, type Semaforo } from '@/modules/flota/resumen'
 import { ESTADO_CHECKLIST_LABEL, fmtDia } from '@/modules/flota/reglas'
@@ -99,6 +100,7 @@ export default async function FlotaPage({ searchParams }: { searchParams: Promis
               Imprimir QR de las camionetas
             </Link>
           )}
+          {canEdit && <AgregarVehiculo empresas={empresaSel ? [empresaSel] : lista.filter((e) => !filtro || filtro.includes(e.slug))} />}
         </div>
       </div>
 
@@ -135,10 +137,7 @@ export default async function FlotaPage({ searchParams }: { searchParams: Promis
           {todas ? (
             'No hay vehículos cargados en ninguna empresa.'
           ) : (
-            <>
-              {empresaSel.nombre} no tiene vehículos cargados. Se agregan en{' '}
-              <Link href={`/empresa/${empresaSel.slug}?vista=documentacion`} className="text-primary hover:underline">Habilitaciones</Link>.
-            </>
+            `${empresaSel.nombre} no tiene vehículos cargados.`
           )}
         </div>
       ) : (

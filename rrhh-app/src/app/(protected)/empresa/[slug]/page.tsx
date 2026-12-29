@@ -13,7 +13,7 @@ import { Donut } from '@/components/ui/donut'
 import { SegmentedLocal } from '@/components/ui/segmented-local'
 import VehiculosClient from './VehiculosClient'
 import EquiposClient from './EquiposClient'
-import { CATEGORIA_PALAS } from '@/modules/palas/reglas'
+import { CATEGORIAS_MAQUINARIA, hrefEquipo } from '@/modules/maquinaria/reglas'
 import EmpresaCertsClient from './EmpresaCertsClient'
 import { LogoEmpresa, tieneLogo } from '@/components/ui/empresa'
 
@@ -159,9 +159,9 @@ export default async function EmpresaPage({
           empresaSlug={slug}
           empresaId={empresa.id}
           abiertoInicial={sp.equipo ?? null}
-          // Las palas tienen su propia pantalla en Recursos: si también salieran acá,
+          // La maquinaria tiene su propia pantalla en Recursos: si también saliera acá,
           // la misma unidad estaría en dos lugares y no se sabría cuál es el bueno.
-          excluirCategorias={[CATEGORIA_PALAS]}
+          excluirCategorias={CATEGORIAS_MAQUINARIA}
         />
       </div>
     )
@@ -193,7 +193,7 @@ export default async function EmpresaPage({
       .order('patente'),
     supabase
       .from('equipos')
-      .select(`id, nombre, empresas!inner(slug), certificados(${CERT_RESUMEN})`)
+      .select(`id, nombre, categoria, empresas!inner(slug), certificados(${CERT_RESUMEN})`)
       .eq('empresas.slug', slug)
       .eq('activo', true)
       .order('nombre'),
@@ -250,7 +250,7 @@ export default async function EmpresaPage({
         id: c.id,
         nombre: eq.nombre,
         detalle: c.tipo?.nombre ?? c.tipo_nombre_custom ?? 'Certificado',
-        href: `/empresa/${slug}?vista=documentacion&equipo=${eq.id}`,
+        href: hrefEquipo(slug, eq.id, eq.categoria),
       })
     }
   }

@@ -46,7 +46,7 @@ export interface EntradaMenu {
 
 /**
  * El menú lateral (y la hoja "Más" y ⌘K, que salen de él). Las MISMAS secciones con una empresa
- * que con varias: lo que es de cada empresa (Habilitaciones, Mensual, Armar carpeta, Palas, Stock,
+ * que con varias: lo que es de cada empresa (Habilitaciones, Mensual, Armar carpeta, Maquinaria, Stock,
  * Pestcontrol) con varias a la vista abre su pantalla con `?empresa=a,b` y ahí se elige una
  * entre esas (`ElegirEmpresa`); nunca se entra sola en una empresa que no se eligió.
  */
@@ -107,10 +107,9 @@ export function armarMenu(e: EntradaMenu): Grupo[] {
       titulo: 'Recursos',
       items: [
         { key: 'flota', label: 'Flota', href: de('/flota'), icon: Truck, active: pathname.startsWith('/flota') },
-        // Maquinaria pesada con ficha y documentación. Hoy solo ADC tiene palas, pero
-        // la entrada va para todas: la pantalla funciona igual y así no hay un slug
-        // escrito a mano en el menú que haya que recordar si mañana compran una.
-        { key: 'palas', label: 'Palas cargadoras', href: de('/palas'), icon: Bulldozer, active: pathname.startsWith('/palas') },
+        // Palas, barredoras, autoelevadores: ficha y documentación. Va para todas las
+        // empresas, sin un slug escrito a mano. La ruta sigue siendo /palas (links ya enviados).
+        { key: 'palas', label: 'Maquinaria', href: de('/palas'), icon: Bulldozer, active: pathname.startsWith('/palas') },
         { key: 'stock', label: 'Stock', href: de('/stock'), icon: Package, active: pathname.startsWith('/stock') },
         // Stock de agroquímicos de Tecnophos (perfiles.agro_empresas, migración 49). Una sola
         // pantalla para los depósitos de la persona: no depende de las empresas tildadas.

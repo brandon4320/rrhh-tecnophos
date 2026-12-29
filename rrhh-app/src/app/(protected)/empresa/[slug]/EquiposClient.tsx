@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type InputHTMLAttributes, type KeyboardEvent, type SelectHTMLAttributes } from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -18,7 +18,11 @@ import clsx from 'clsx'
 
 type ArchivoCert = { id: string; nombre: string; path: string }
 
-import { detallePala, esPala, fmtHorometro, validarAnio, validarHorometro } from '@/modules/palas/reglas'
+import {
+  COMBUSTIBLES, DOCUMENTOS_MAQUINA, TIPOS_MAQUINA, TITULARIDADES, detalleMaquina, esMaquina, fmtHorometro, tipoMaquina,
+  validarAnio, validarHorometro,
+} from '@/modules/maquinaria/reglas'
+import { Button } from '@/components/ui/button'
 import { Etiquetas } from '@/components/ui/etiquetas'
 
 interface CertEquipo {
@@ -51,11 +55,11 @@ interface Props {
   /** Ítem a mostrar abierto al entrar (?equipo=<id>, desde el dashboard o vencimientos). */
   abiertoInicial?: string | null
   /**
-   * Mostrar UNA sola sección y esconder la gestión de secciones. Lo usa
-   * /palas, que es una vista de una categoría y no el árbol de activos.
+   * Pantalla de Maquinaria (/palas): los grupos son los tipos de máquina que haya, el alta
+   * es una sola (el tipo se elige en el formulario) y no hay gestión de secciones.
    */
-  soloCategoria?: string | null
-  /** Categorías que esta pantalla NO muestra (las palas tienen la suya aparte). */
+  maquinaria?: boolean
+  /** Categorías que esta pantalla NO muestra (la maquinaria tiene la suya aparte). */
   excluirCategorias?: readonly string[]
 }
 
@@ -68,9 +72,13 @@ const FORM_EMPTY = {
   alerta_dias: String(ALERTA_DIAS_DEFECTO),
 }
 
-// marca/modelo/anio/horometro son de la ficha y solo se piden para las palas;
-// para un matafuego el formulario queda igual que antes.
-const ITEM_EMPTY = { nombre: '', tipo: '', numero_serie: '', marca: '', modelo: '', anio: '', horometro: '' }
+// De `categoria` en adelante es la ficha de una máquina y solo se pide en Maquinaria;
+// para un matafuego el formulario es nombre, tipo y número de serie.
+const ITEM_EMPTY = {
+  nombre: '', tipo: '', numero_serie: '',
+  categoria: '', marca: '', modelo: '', anio: '', horometro: '',
+  dominio: '', numero_motor: '', combustible: '', ubicacion: '', titularidad: '', descripcion: '',
+}
 
 // Sugerencias para el datalist de secciones nuevas
 const SECCIONES_SUGERIDAS = ['Equipos de medición', 'Matafuegos', 'Herramientas', 'Instalaciones']
@@ -94,7 +102,7 @@ export default function EquiposClient({
   empresaSlug,
   empresaId,
   abiertoInicial = null,
-  soloCategoria = null,
+  maquinaria = false,
   excluirCategorias = [],
 }: Props) {
   const supabase = createClient()
@@ -116,7 +124,8 @@ export default function EquiposClient({
   const [nombreSeccion, setNombreSeccion] = useState('')
   const [savingSeccion, setSavingSeccion] = useState(false)
 
-  // Alta de ítem dentro de una sección (nombre de la sección, o null)
+  // Alta de ítem dentro de una sección (nombre de la sección, o null). En Maquinaria solo dice
+  // que el formulario está abierto: el tipo sale de `itemForm.categoria`.
   const [creandoItemEn, setCreandoItemEn] = useState<string | null>(null)
   /** id del ítem en edición; null = el formulario es de alta. */
   const [editandoItem, setEditandoItem] = useState<string | null>(null)
@@ -136,22 +145,26 @@ export default function EquiposClient({
   // identidad del arreglo cambia siempre y el memo de abajo no memoriza nada.
   const excluidas = excluirCategorias.join('|')
   const nombresSecciones = useMemo(() => {
-    // Con `soloCategoria` la pantalla es la de esa categoría: se muestra siempre,
-    // aunque todavía no haya ningún ítem cargado (si no, no habría dónde crear el primero).
-    if (soloCategoria) return [soloCategoria]
+    // En Maquinaria, un grupo por tipo de máquina que tenga alguna, en el orden de la lista.
+    if (maquinaria) return TIPOS_MAQUINA.map((t) => t.categoria).filter((c) => equipos.some((e) => e.categoria === c))
     const set = new Set<string>(secciones.map((s) => s.nombre))
     for (const e of equipos) set.add(e.categoria || 'Equipos de medición')
     for (const fuera of excluidas ? excluidas.split('|') : []) set.delete(fuera)
     return [...set].sort((a, b) =>
       a === 'Equipos de medición' ? -1 : b === 'Equipos de medición' ? 1 : a.localeCompare(b, 'es')
     )
-  }, [secciones, equipos, soloCategoria, excluidas])
+  }, [secciones, equipos, maquinaria, excluidas])
 
   async function handleCrearSeccion() {
     const nombre = nombreSeccion.trim()
     if (!nombre) return
     if (nombresSecciones.some((n) => n.toLowerCase() === nombre.toLowerCase())) {
       toast.error('Ya existe una sección con ese nombre.')
+      return
+    }
+    // Una sección con ese nombre quedaría escondida acá: la maquinaria tiene su pantalla.
+    if (esMaquina(nombre)) {
+      toast.error('Las máquinas se cargan en Recursos → Maquinaria.')
       return
     }
     setSavingSeccion(true)
@@ -203,6 +216,13 @@ export default function EquiposClient({
       modelo: eq.modelo ?? '',
       anio: eq.anio != null ? String(eq.anio) : '',
       horometro: eq.horometro != null ? String(eq.horometro) : '',
+      categoria: eq.categoria ?? '',
+      dominio: eq.dominio ?? '',
+      numero_motor: eq.numero_motor ?? '',
+      combustible: eq.combustible ?? '',
+      ubicacion: eq.ubicacion ?? '',
+      titularidad: eq.titularidad ?? '',
+      descripcion: eq.descripcion ?? '',
     })
     setEditandoItem(eq.id)
     setCreandoItemEn(eq.categoria || 'Equipos de medición')
@@ -216,11 +236,12 @@ export default function EquiposClient({
 
   /**
    * Campos de ficha listos para la base, o el mensaje de error.
-   * Solo se mandan para las palas: en el resto de las secciones van en null y
+   * Solo se mandan para la maquinaria: en el resto de las secciones no van y
    * las columnas quedan como estaban.
    */
-  function fichaParaGuardar(seccion: string, anterior?: number | null): { datos: Record<string, unknown> } | { error: string } {
-    if (!esPala(seccion)) return { datos: {} }
+  function fichaParaGuardar(anterior?: number | null): { datos: Record<string, unknown> } | { error: string } {
+    if (!maquinaria) return { datos: {} }
+    if (!esMaquina(itemForm.categoria)) return { error: 'Elegí el tipo de máquina.' }
     const errAnio = validarAnio(itemForm.anio)
     if (errAnio) return { error: errAnio }
     const errHoro = validarHorometro(itemForm.horometro, anterior)
@@ -228,6 +249,13 @@ export default function EquiposClient({
     const horometro = itemForm.horometro.trim() ? Number(itemForm.horometro.trim().replace(',', '.')) : null
     return {
       datos: {
+        categoria: itemForm.categoria,
+        dominio: itemForm.dominio.trim().toUpperCase() || null,
+        numero_motor: itemForm.numero_motor.trim() || null,
+        combustible: itemForm.combustible || null,
+        ubicacion: itemForm.ubicacion.trim() || null,
+        titularidad: itemForm.titularidad || null,
+        descripcion: itemForm.descripcion.trim() || null,
         marca: itemForm.marca.trim() || null,
         modelo: itemForm.modelo.trim() || null,
         anio: itemForm.anio.trim() ? Number(itemForm.anio.trim()) : null,
@@ -241,7 +269,7 @@ export default function EquiposClient({
 
   async function handleCrearItem() {
     if (!itemForm.nombre.trim() || !creandoItemEn) return
-    const ficha = fichaParaGuardar(creandoItemEn)
+    const ficha = fichaParaGuardar()
     if ('error' in ficha) return toast.error(ficha.error)
 
     setSavingItem(true)
@@ -260,21 +288,21 @@ export default function EquiposClient({
 
     setSavingItem(false)
     if (err || !data) {
-      toast.error(mensajeError(err, 'crear el ítem'))
+      toast.error(mensajeError(err, `crear ${maquinaria ? 'la máquina' : 'el ítem'}`))
       return
     }
 
     setEquipos((prev) => [...prev, { ...data, certificados: [] }])
     cerrarAltaItem()
     setExpandedId(data.id)
-    toast.success(`"${data.nombre}" agregado`)
+    toast.success(`"${data.nombre}" ${maquinaria ? 'agregada' : 'agregado'}`)
     router.refresh()
   }
 
   async function handleGuardarItem() {
     if (!itemForm.nombre.trim() || !editandoItem || !creandoItemEn) return
     const actual = equipos.find((e) => e.id === editandoItem)
-    const ficha = fichaParaGuardar(creandoItemEn, actual?.horometro)
+    const ficha = fichaParaGuardar(actual?.horometro)
     if ('error' in ficha) return toast.error(ficha.error)
 
     setSavingItem(true)
@@ -313,12 +341,14 @@ export default function EquiposClient({
       return
     }
     setEquipos((prev) => prev.filter((e) => e.id !== eq.id))
-    toast.success('Ítem eliminado')
+    toast.success(maquinaria ? 'Máquina eliminada' : 'Ítem eliminado')
     router.refresh()
   }
 
   function openAdd(equipoId: string) {
-    setForm(FORM_EMPTY)
+    // Los documentos de una máquina van por nombre (los tipos fijos son de matafuegos y medición):
+    // se arranca en "Otro" para que aparezcan las sugerencias.
+    setForm(maquinaria ? { ...FORM_EMPTY, tipo_id: 'otro' } : FORM_EMPTY)
     setEditingCert(null)
     setAddingTo(equipoId)
     setExpandedId(equipoId)
@@ -475,9 +505,21 @@ export default function EquiposClient({
     router.refresh()
   }
 
-  /** Cómo se llama una unidad de esta sección en los textos de la pantalla. */
-  function unidadDe(seccion: string) {
-    return esPala(seccion) ? { una: 'pala', la: 'la pala', plural: 'palas' } : { una: 'ítem', la: 'el ítem', plural: 'ítems' }
+  /** Cómo se llama una unidad en los textos de la pantalla. */
+  const unidad = maquinaria ? 'máquina' : 'ítem'
+
+  /** Los datos cargados de la máquina que no entran en el subtítulo de la tarjeta. */
+  function fichaVisible(eq: EquipoConCerts): [string, string][] {
+    if (!maquinaria) return []
+    const filas: [string, string | null][] = [
+      ['Patente', eq.dominio],
+      ['N° de serie o chasis', eq.numero_serie],
+      ['N° de motor', eq.numero_motor],
+      ['Combustible', eq.combustible],
+      ['Titularidad', eq.titularidad],
+      ['Observaciones', eq.descripcion],
+    ]
+    return filas.filter((f): f is [string, string] => Boolean(f[1]))
   }
 
   function renderEquipoCard(eq: EquipoConCerts) {
@@ -502,11 +544,11 @@ export default function EquiposClient({
               sin_fecha: 'bg-muted-foreground/40',
             }[worstEstado] ?? 'bg-muted-foreground/40'
 
-    // En una pala el subtítulo es la ficha (marca, modelo, año y horas); en el
-    // resto de los activos sigue siendo tipo y número de serie.
+    // En una máquina el subtítulo es marca, modelo, año, horas y dónde está (el resto de la
+    // ficha se ve al abrirla); en los otros activos sigue siendo tipo y número de serie.
     const subtitulo = (
-      esPala(eq.categoria)
-        ? [detallePala(eq), eq.numero_serie ? `N° ${eq.numero_serie}` : null, fmtHorometro(eq.horometro)]
+      maquinaria
+        ? [detalleMaquina(eq), fmtHorometro(eq.horometro), eq.ubicacion]
         : [eq.tipo, eq.numero_serie ? `N° ${eq.numero_serie}` : null]
     )
       .filter(Boolean)
@@ -532,7 +574,7 @@ export default function EquiposClient({
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground max-md:hidden">
               {eq.certificados.length} certificado
               {eq.certificados.length !== 1 ? 's' : ''}
             </span>
@@ -573,6 +615,16 @@ export default function EquiposClient({
 
         {isOpen && (
           <div className="border-t border-border bg-muted px-5 py-4">
+            {fichaVisible(eq).length > 0 && (
+              <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-3">
+                {fichaVisible(eq).map(([rotulo, valor]) => (
+                  <div key={rotulo} className={clsx('min-w-0', rotulo === 'Observaciones' && 'col-span-full')}>
+                    <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+                    <dd className="text-sm break-words whitespace-pre-line text-foreground">{valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <div className="space-y-2 mb-4">
               {eq.certificados.length === 0 && (
                 <p className="text-xs text-muted-foreground py-2">Sin certificados. Agregá el primero.</p>
@@ -671,7 +723,7 @@ export default function EquiposClient({
                   onClick={() => handleDeleteEquipo(eq)}
                   className="text-xs text-muted-foreground hover:text-danger transition-colors"
                 >
-                  Eliminar ítem
+                  Eliminar {unidad}
                 </button>
               </div>
             )}
@@ -683,148 +735,51 @@ export default function EquiposClient({
 
   return (
     <div className="mb-6 space-y-6">
+      {maquinaria && (
+        <>
+          <datalist id="documentos-maquina">{DOCUMENTOS_MAQUINA.map((d) => <option key={d} value={d} />)}</datalist>
+          {canEdit && (creandoItemEn ? renderItemForm(editandoItem ? 'Editar la máquina' : 'Nueva máquina') : (
+            <div className="flex justify-end">
+              <Button onClick={() => abrirAltaItem('Maquinaria')}>Agregar máquina</Button>
+            </div>
+          ))}
+          {equipos.length === 0 && !creandoItemEn && (
+            <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-6 text-center text-sm text-muted-foreground">
+              Todavía no hay máquinas cargadas.
+            </div>
+          )}
+        </>
+      )}
+
       {nombresSecciones.map((nombre) => {
         const items = equipos.filter((e) => (e.categoria || 'Equipos de medición') === nombre)
-        const agregandoAca = creandoItemEn === nombre
+        const agregandoAca = !maquinaria && creandoItemEn === nombre
 
         return (
           <div key={nombre}>
-            <div className={clsx('flex items-center mb-3', soloCategoria ? 'justify-end' : 'justify-between')}>
-              {/* Con `soloCategoria` el nombre ya es el título de la página: repetirlo
-                  acá deja "Palas cargadoras" dos veces, una debajo de la otra. */}
-              {!soloCategoria && <h2 className="text-base font-semibold text-foreground">{nombre}</h2>}
-              {canEdit && !agregandoAca && (
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-foreground">{nombre}</h2>
+              {canEdit && !maquinaria && !agregandoAca && (
                 <button
                   onClick={() => abrirAltaItem(nombre)}
                   className="text-xs font-medium text-primary hover:text-primary bg-primary/10 hover:bg-primary/20 px-2.5 py-1 rounded-lg transition-colors"
                 >
-                  + Agregar {unidadDe(nombre).una}
+                  + Agregar ítem
                 </button>
               )}
             </div>
 
             <div className="space-y-2">
-              {agregandoAca && canEdit && (
-                <form
-                  onSubmit={(e) => { e.preventDefault(); if (editandoItem) handleGuardarItem(); else handleCrearItem() }}
-                  onKeyDown={escCancela(cerrarAltaItem)}
-                  className="bg-card rounded-xl border border-primary/30 p-4"
-                >
-                  <p className="text-sm font-medium text-foreground mb-3">
-                    {editandoItem
-                      ? `Editar ${unidadDe(nombre).la}`
-                      : esPala(nombre) ? 'Nueva pala' : `Nuevo ítem en ${nombre}`}
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-foreground mb-1">Nombre / identificador</label>
-                      <input
-                        type="text"
-                        value={itemForm.nombre}
-                        onChange={(e) => setItemForm((f) => ({ ...f, nombre: e.target.value }))}
-                        className={inputCls}
-                        placeholder={esPala(nombre) ? 'Ej: Pala 1' : 'Ej: Matafuego ABC 5kg — Galpón'}
-                        autoFocus
-                      />
-                    </div>
-                    {!esPala(nombre) && (
-                      <div>
-                        <label className="block text-xs font-medium text-foreground mb-1">Tipo / marca</label>
-                        <input
-                          type="text"
-                          value={itemForm.tipo}
-                          onChange={(e) => setItemForm((f) => ({ ...f, tipo: e.target.value }))}
-                          className={inputCls}
-                          placeholder="Ej: ABC / CO2 (opcional)"
-                        />
-                      </div>
-                    )}
-                    {esPala(nombre) && (
-                      <>
-                        <div>
-                          <label className="block text-xs font-medium text-foreground mb-1">Marca</label>
-                          <input
-                            type="text"
-                            value={itemForm.marca}
-                            onChange={(e) => setItemForm((f) => ({ ...f, marca: e.target.value }))}
-                            className={inputCls}
-                            placeholder="Ej: Caterpillar (opcional)"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-foreground mb-1">Modelo</label>
-                          <input
-                            type="text"
-                            value={itemForm.modelo}
-                            onChange={(e) => setItemForm((f) => ({ ...f, modelo: e.target.value }))}
-                            className={inputCls}
-                            placeholder="Ej: 950H (opcional)"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-foreground mb-1">Año</label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={itemForm.anio}
-                            onChange={(e) => setItemForm((f) => ({ ...f, anio: e.target.value }))}
-                            className={inputCls}
-                            placeholder="Ej: 2015 (opcional)"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-foreground mb-1">Horómetro (horas)</label>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            value={itemForm.horometro}
-                            onChange={(e) => setItemForm((f) => ({ ...f, horometro: e.target.value }))}
-                            className={inputCls}
-                            placeholder="Ej: 4820 (opcional)"
-                          />
-                        </div>
-                      </>
-                    )}
-                    <div>
-                      <label className="block text-xs font-medium text-foreground mb-1">N° de serie</label>
-                      <input
-                        type="text"
-                        value={itemForm.numero_serie}
-                        onChange={(e) => setItemForm((f) => ({ ...f, numero_serie: e.target.value }))}
-                        className={inputCls}
-                        placeholder="Opcional"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex gap-2 mt-3">
-                    <button
-                      type="submit"
-                      disabled={savingItem || !itemForm.nombre.trim()}
-                      className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] active:scale-[0.97]"
-                    >
-                      <Etiquetas
-                        actual={savingItem ? (editandoItem ? 'Guardando...' : 'Creando...') : (editandoItem ? 'Guardar cambios' : `Crear ${unidadDe(nombre).una}`)}
-                        todas={[editandoItem ? 'Guardando...' : 'Creando...', editandoItem ? 'Guardar cambios' : `Crear ${unidadDe(nombre).una}`]}
-                      />
-                    </button>
-                    <button type="button" onClick={cerrarAltaItem} className="text-xs text-muted-foreground px-3 py-2">
-                      Cancelar
-                    </button>
-                  </div>
-                </form>
-              )}
+              {agregandoAca && canEdit && renderItemForm(editandoItem ? 'Editar el ítem' : `Nuevo ítem en ${nombre}`)}
 
               {items.map((eq) => renderEquipoCard(eq))}
 
               {items.length === 0 && !agregandoAca && (
                 <div className="bg-card rounded-xl border border-dashed border-border px-5 py-6 text-center">
                   <p className="text-sm text-muted-foreground">
-                    {soloCategoria
-                      ? `Todavía no hay ${unidadDe(nombre).plural} cargadas.`
-                      : 'Sin ítems en esta sección.'}
-                    {canEdit && ` Agregá la primera con "+ Agregar ${unidadDe(nombre).una}".`}
+                    Sin ítems en esta sección.{canEdit && ' Agregá el primero con "+ Agregar ítem".'}
                   </p>
-                  {canEdit && !soloCategoria && secciones.some((s) => s.nombre === nombre) && (
+                  {canEdit && secciones.some((s) => s.nombre === nombre) && (
                     <button
                       onClick={() => handleEliminarSeccion(nombre)}
                       className="mt-2 text-xs text-muted-foreground hover:text-danger transition-colors"
@@ -839,7 +794,7 @@ export default function EquiposClient({
         )
       })}
 
-      {canEdit && !soloCategoria && (
+      {canEdit && !maquinaria && (
         nuevaSeccionOpen ? (
           <form
             onSubmit={(e) => { e.preventDefault(); handleCrearSeccion() }}
@@ -896,6 +851,105 @@ export default function EquiposClient({
     </div>
   )
 
+  /** Un campo de texto del formulario de ítem / máquina. */
+  function campo(clave: keyof typeof ITEM_EMPTY, rotulo: string, ejemplo?: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) {
+    return (
+      <div>
+        <label htmlFor={`item-${clave}`} className="block text-xs font-medium text-foreground mb-1">{rotulo}</label>
+        <input
+          id={`item-${clave}`}
+          type="text"
+          value={itemForm[clave]}
+          onChange={(e) => setItemForm((f) => ({ ...f, [clave]: e.target.value }))}
+          className={inputCls}
+          placeholder={ejemplo ? `Ej: ${ejemplo}` : undefined}
+          {...extra}
+        />
+      </div>
+    )
+  }
+
+  function lista(clave: 'categoria' | 'combustible' | 'titularidad', rotulo: string, opciones: readonly { valor: string; texto: string }[], extra: SelectHTMLAttributes<HTMLSelectElement> = {}) {
+    return (
+      <div>
+        <label htmlFor={`item-${clave}`} className="block text-xs font-medium text-foreground mb-1">{rotulo}</label>
+        <select
+          id={`item-${clave}`}
+          value={itemForm[clave]}
+          onChange={(e) => setItemForm((f) => ({ ...f, [clave]: e.target.value }))}
+          className={inputCls}
+          {...extra}
+        >
+          <option value="">Elegir…</option>
+          {opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
+        </select>
+      </div>
+    )
+  }
+
+  /** Alta y edición de un ítem; en Maquinaria, la ficha completa. */
+  function renderItemForm(titulo: string) {
+    const enviar = editandoItem ? 'Guardar cambios' : `Agregar ${unidad}`
+    const igual = (o: string) => ({ valor: o, texto: o })
+    return (
+      <form
+        // Pasar de editar una a otra remonta el formulario: el foco lo vuelve a traer a la vista.
+        key={editandoItem ?? 'alta'}
+        onSubmit={(e) => { e.preventDefault(); if (editandoItem) handleGuardarItem(); else handleCrearItem() }}
+        onKeyDown={escCancela(cerrarAltaItem)}
+        className={clsx('bg-card border border-primary/30 p-4', maquinaria ? 'rounded-2xl shadow-tarjeta' : 'rounded-xl')}
+      >
+        <p className="text-sm font-medium text-foreground mb-3">{titulo}</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {maquinaria ? (
+            <>
+              {lista('categoria', 'Tipo de máquina', TIPOS_MAQUINA.map((t) => ({ valor: t.categoria, texto: t.nombre })), { autoFocus: true })}
+              {campo('nombre', 'Nombre', tipoMaquina(itemForm.categoria)?.ejemplo ?? 'Barredora 1')}
+              {campo('ubicacion', 'Ubicación', 'Depósito')}
+              {campo('marca', 'Marca')}
+              {campo('modelo', 'Modelo')}
+              {campo('anio', 'Año', undefined, { inputMode: 'numeric' })}
+              {campo('numero_serie', 'N° de serie o chasis')}
+              {campo('numero_motor', 'N° de motor')}
+              {campo('dominio', 'Patente')}
+              {lista('combustible', 'Combustible', COMBUSTIBLES.map(igual))}
+              {campo('horometro', 'Horómetro (horas)', undefined, { inputMode: 'decimal' })}
+              {lista('titularidad', 'Titularidad', TITULARIDADES.map(igual))}
+              <div className="md:col-span-3">
+                <label htmlFor="item-descripcion" className="block text-xs font-medium text-foreground mb-1">Observaciones</label>
+                <textarea
+                  id="item-descripcion"
+                  rows={2}
+                  value={itemForm.descripcion}
+                  onChange={(e) => setItemForm((f) => ({ ...f, descripcion: e.target.value }))}
+                  className={inputCls}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              {campo('nombre', 'Nombre / identificador', 'Matafuego ABC 5kg — Galpón', { autoFocus: true })}
+              {campo('tipo', 'Tipo / marca', 'ABC / CO2 (opcional)')}
+              {campo('numero_serie', 'N° de serie', undefined, { placeholder: 'Opcional' })}
+            </>
+          )}
+        </div>
+        <div className="flex gap-2 mt-3">
+          <button
+            type="submit"
+            disabled={savingItem || !itemForm.nombre.trim() || (maquinaria && !itemForm.categoria)}
+            className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-medium px-4 py-2 rounded-[10px] active:scale-[0.97]"
+          >
+            <Etiquetas actual={savingItem ? 'Guardando...' : enviar} todas={['Guardando...', enviar]} />
+          </button>
+          <button type="button" onClick={cerrarAltaItem} className="text-xs text-muted-foreground px-3 py-2">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    )
+  }
+
   function renderForm(equipoId: string, textoBoton: string, className: string, titulo?: string) {
     return (
       <form
@@ -931,7 +985,8 @@ export default function EquiposClient({
                 value={form.tipo_nombre_custom}
                 onChange={(e) => setForm((f) => ({ ...f, tipo_nombre_custom: e.target.value }))}
                 className={inputCls}
-                placeholder="Ej: Recarga anual"
+                list={maquinaria ? 'documentos-maquina' : undefined}
+                placeholder={maquinaria ? 'Ej: Seguro Técnico' : 'Ej: Recarga anual'}
               />
             </div>
           )}

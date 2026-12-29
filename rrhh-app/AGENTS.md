@@ -387,25 +387,25 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
   y no pasa nada más); la pública sale sola en `/.well-known/jwks.json` (en `PUBLIC_PATHS`, `kid` = huella
   RFC 7638). Código puro con tests en `src/lib/pase/firmar.ts`; URLs en `src/config/sistemas.ts`. El pase
   **nunca crea cuentas**: el sistema de destino busca un usuario que ya exista y esté activo.
-- **Palas cargadoras** (migración 26, 15/10/2026): **NO hay tabla nueva**. Una pala es un
-  `equipos` con `categoria = 'Palas cargadoras'` (`modules/palas/reglas.ts::CATEGORIA_PALAS`,
-  con tests). El motivo es el constraint `check_owner` de `certificados`, que admite UN dueño
-  entre empleado | empresa | vehiculo | equipo: sumar un quinto obligaba a tocar ese constraint,
-  las policies de `certificados` y `archivos` y todas las consultas de /vencimientos y /dashboard.
-  Colgadas de `equipos` heredan certificados con vencimiento, adjuntos en R2 y RLS (migración 10)
-  sin tocar nada. La migración 26 solo agrega columnas opcionales a `equipos` para la ficha
-  (`marca`, `modelo`, `anio`, `horometro`, `horometro_actualizado_at`) con CHECK de año y de
-  horómetro no negativo; no afecta a matafuegos ni equipos de medición.
-  **Una sola pantalla por unidad**: `/palas?empresa=slug` (Recursos → Palas cargadoras) reusa
-  `EquiposClient` con `soloCategoria`, y la vista Documentación la excluye con
-  `excluirCategorias={[CATEGORIA_PALAS]}`. Si se saca uno de los dos, la misma pala aparece en
-  dos lugares. `hrefCertificado` manda los certificados de pala a `/palas?empresa=&pala=` y no a
-  Habilitaciones, por eso **los selects de /dashboard y /vencimientos traen `equipos.categoria`**:
-  sin esa columna el link vuelve silenciosamente al lugar equivocado.
-  El horómetro es el km de las camionetas pero **se carga a mano** (las palas no tienen el
+- **Maquinaria** (migraciones 26 y 51; hasta el 29/12/2026 se llamaba "Palas cargadoras"): palas,
+  barredoras, autoelevadores y otras. **NO hay tabla propia**: una máquina es un `equipos` cuya
+  `categoria` es una de `modules/maquinaria/reglas.ts::TIPOS_MAQUINA` (con tests). El motivo es el
+  constraint `check_owner` de `certificados`, que admite UN dueño entre empleado | empresa | vehiculo |
+  equipo. Colgadas de `equipos` heredan certificados con vencimiento, adjuntos en R2 y RLS (migración 10)
+  sin tocar nada. **Sumar un tipo de máquina es agregar un renglón a esa lista**; el valor de `categoria`
+  de uno que ya existe no se cambia (es lo guardado en la base). Ficha: marca, modelo, año, horómetro
+  (26), patente, n° de motor, combustible, ubicación y titularidad (51); `numero_serie` es serie o
+  chasis y `descripcion`, observaciones. Las CHECK de combustible y titularidad espejan
+  `COMBUSTIBLES` / `TITULARIDADES`.
+  **Una sola pantalla por unidad**: `/palas?empresa=slug&pala=id` (Recursos → Maquinaria; la ruta no
+  cambió para no romper links) reusa `EquiposClient` con `maquinaria`, y Habilitaciones la excluye con
+  `excluirCategorias={CATEGORIAS_MAQUINARIA}`. Si se saca uno de los dos, la misma máquina aparece en
+  dos lugares. Los links a un equipo salen siempre de `hrefEquipo(slug, id, categoria)`, por eso **los
+  selects de /dashboard, /vencimientos y el resumen de la empresa traen `equipos.categoria`**: sin esa
+  columna el link vuelve silenciosamente al lugar equivocado.
+  El horómetro es el km de las camionetas pero **se carga a mano** (las máquinas no tienen el
   checklist por QR: eso lo hace el sistema aparte de checklist.serviwhite.com) y `validarHorometro`
-  no lo deja bajar salvo que se pida expresamente. De paso, `EquiposClient` ahora permite **editar**
-  un ítem, no solo crearlo y borrarlo.
+  no lo deja bajar.
 - **En los `<select>` de tipo de certificado, la opción "Otro" usa el valor
   `'otro'`, que NO es un UUID**: al guardar va `tipo_id: null` +
   `tipo_nombre_custom`. Ese bug ya se arregló una vez — no lo reintroduzcas.
@@ -487,6 +487,9 @@ propio (`responsable_id = auth.uid()`), gestión ve todo.
     manda siempre `nombreLibre`.
   - **Conductor habitual**: también se escribe a mano (`vehiculos.conductor_nombre`, migración 26).
     `conductor_id` quedó sin uso; no volver a la lista de empleados.
+  - **Agregar un vehículo**: botón "Agregar vehículo" de `/flota` (`AgregarVehiculo.tsx`: patente, tipo,
+    marca, modelo, año y conductor) o desde Habilitaciones. Los dos avisan si la patente ya está en otra
+    empresa (`/api/vehiculos/patente`); el token del QR y el plan los pone la base.
   - **Sacar un vehículo de la flota** = `vehiculos.activo = false`, **nunca borrar la fila**: todas
     las consultas filtran `activo` (incluida la del QR público), así que desaparece de las pantallas
     y su QR deja de abrir, pero los checklists y la documentación quedan. Además `vehiculo_checklists`
@@ -550,16 +553,16 @@ Pedido de Brandon (22/10/2026): Gestión se ve igual que el **Sistema de Gestió
   **El menú es el MISMO con una o con varias tildadas** (pedido de Brandon, 12/12/2026), armado
   por `armarMenu` (`components/layout/menu.ts`, con tests): **Menú** (Resumen con una / Inicio con
   varias, Empleados, Vencimientos, Firmas), **Documentación** (Habilitaciones, Mensual, Armar
-  carpeta), **Recursos** (Flota, Palas, Stock) y **Administración**. Inicio,
+  carpeta), **Recursos** (Flota, Maquinaria, Stock) y **Administración**. Inicio,
   Empleados, Vencimientos, Flota y Firmas filtran por la lista (sin select de empresa: manda el
   menú). Lo que es de UNA empresa (Habilitaciones = `/empresa/<slug>?vista=documentacion`, Mensual,
-  Armar carpeta, Palas, Stock, Pestcontrol) con varias abre su pantalla con `?empresa=a,b` y ahí
+  Armar carpeta, Maquinaria, Stock, Pestcontrol) con varias abre su pantalla con `?empresa=a,b` y ahí
   cuenta, entre esas, **las que tienen algo cargado en ESA pantalla** (`contarPorEmpresa` con
   consultas `head` del cliente de la sesión + `elegirConDatos`, ambos en `lib/empresas-vistas.ts`
   y con tests; pedido de Brandon, 12/12/2026: "si Serviwhite no tiene palas, no la sugieras"):
   **una → entra directo** (sin cambiar lo tildado arriba), **varias → `ElegirEmpresa`** con la
   cantidad en cada tarjeta, **ninguna → vacío** y, si la pantalla carga y la persona puede, "Cargar
-  la primera en" con todas. Qué cuenta: Palas = palas activas; Stock = ítems no archivados; Mensual
+  la primera en" con todas. Qué cuenta: Maquinaria = máquinas activas; Stock = ítems no archivados; Mensual
   = filas de `documentos_mensuales` (cualquier año); Armar carpeta = empleados activos; Pestcontrol
   = insumos activos; Habilitaciones = `certificados` de la empresa (habilitaciones y programas).
   Habilitaciones pasa por `/habilitaciones`, que solo elige y redirige: **nunca se entra sola en

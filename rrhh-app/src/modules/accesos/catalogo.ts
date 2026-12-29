@@ -61,7 +61,7 @@ export const SISTEMAS: readonly Sistema[] = [
       f('vencimientos', 'Vencimientos', VEED),
       f('flota', 'Flota y vehículos', VEED),
       f('stock', 'Stock', VEED),
-      f('palas', 'Palas cargadoras', VEED),
+      f('palas', 'Maquinaria', VEED),
       f('pestcontrol', 'Pestcontrol', VEED),
       f('arcor', 'Tecnophos - ARCOR', VE, 'Certificados del sistema de ARCOR'),
       f('recibos', 'Recibos de sueldo con montos', VE, undefined, true),
