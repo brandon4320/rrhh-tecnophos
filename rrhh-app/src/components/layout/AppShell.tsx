@@ -582,7 +582,7 @@ function tituloDe(pathname: string, documentacion: boolean, arcor: boolean): str
     ['/carpeta', 'Armar carpeta'],
     ['/firmas', 'Firmas de recibos'],
     ['/flota', 'Flota'],
-    ['/palas', 'Palas cargadoras'],
+    ['/palas', 'Maquinaria'],
     ['/habilitaciones', 'Habilitaciones'],
     ['/stock', 'Stock'],
     ['/pestcontrol', 'Pestcontrol'],

@@ -1,9 +1,9 @@
 // ============================================================
 // Inicio · lo que el hub y el dashboard viejos no mostraban y la demo aprobada sí
-// (overhaul 18/11/2026): documentación mensual por empresa, recursos (flota, palas,
+// (overhaul 18/11/2026): documentación mensual por empresa, recursos (flota, maquinaria,
 // stock, ARCOR) y la curva de lo que vence semana a semana. SOLO LEE, sin tocar el
 // esquema: cada dibujo sale de datos que ya están en la base. Lo que no existe (horas
-// de uso de las palas por semana) no se dibuja.
+// de uso de las máquinas por semana) no se dibuja.
 // Puro donde se puede (las cuentas, con tests en recursos.test.ts); las lecturas son
 // del cliente de la sesión, así que la RLS decide qué ve cada uno.
 // ============================================================
@@ -15,7 +15,7 @@ import { duenoDeBaja, fechaMasDias } from '@/lib/vencimientos'
 import { getEstadoVencimiento, diasHastaVencimiento } from '@/types'
 import { cargarFlota } from '@/modules/flota/queries'
 import { resumirVehiculo, compararPorUrgencia, type Semaforo } from '@/modules/flota/resumen'
-import { CATEGORIA_PALAS, fmtHorometro, ordenarPalas } from '@/modules/palas/reglas'
+import { CATEGORIAS_MAQUINARIA, fmtHorometro, hrefEquipo, ordenarMaquinas } from '@/modules/maquinaria/reglas'
 import { calcularStock, estadoStock, fmtCantidad } from '@/modules/stock/reglas'
 import { carpetasFijasDe, completitudMes, periodoActual } from '@/modules/documentos/reglas'
 import { getAlertasAbiertas, getEstados } from '@/modules/arcor/queries'
@@ -128,16 +128,17 @@ async function tarjetaFlota(db: Db, empresas: EmpresaMin[], hrefFlota: string, h
   }
 }
 
-/** Tarjeta de Palas cargadoras: documentación de cada pala y lo próximo que vence. */
-async function tarjetaPalas(db: Db, empresas: EmpresaMin[]): Promise<RecursoInicio | null> {
+/** Tarjeta de Maquinaria (palas, barredoras…): documentación de cada máquina y lo próximo que vence. */
+async function tarjetaMaquinaria(db: Db, empresas: EmpresaMin[]): Promise<RecursoInicio | null> {
   const ids = empresas.map((e) => e.id)
   const { data, error } = await db
     .from('equipos')
-    .select('id, nombre, empresa_id, horometro, certificados(fecha_vencimiento, alerta_dias, tipo_nombre_custom, tipo:tipos_certificado(nombre))')
-    .eq('categoria', CATEGORIA_PALAS)
+    .select('id, nombre, categoria, empresa_id, horometro, certificados(fecha_vencimiento, alerta_dias, tipo_nombre_custom, tipo:tipos_certificado(nombre))')
+    .in('categoria', CATEGORIAS_MAQUINARIA)
+    .eq('activo', true)
     .in('empresa_id', ids)
   if (error || !data?.length) return null
-  const palas = ordenarPalas(data.map((p) => ({ ...p, nombre: p.nombre ?? 'Pala' })))
+  const palas = ordenarMaquinas(data)
   const est = palas.map((p) => {
     const certs = (p.certificados ?? []).filter((c) => c.fecha_vencimiento)
     const estados = certs.map((c) => getEstadoVencimiento(c.fecha_vencimiento, c.alerta_dias))
@@ -153,8 +154,9 @@ async function tarjetaPalas(db: Db, empresas: EmpresaMin[]): Promise<RecursoInic
   const amarillo = est.filter((x) => x.s === 'amarillo').length
   return {
     key: 'palas',
-    titulo: 'Palas cargadoras',
-    href: `/palas?empresa=${unaEmpresa?.slug ?? empresaDe.get(palas[0].empresa_id!)?.slug ?? ''}`,
+    titulo: 'Maquinaria',
+    // Con máquinas en varias empresas, /palas pide elegir una: nunca se entra sola en la primera.
+    href: `/palas?empresa=${(unaEmpresa ? [unaEmpresa] : empresas).map((e) => e.slug).join(',')}`,
     icono: 'bulldozer',
     color: 'var(--f-ope)',
     chip: rojo ? { texto: plural(rojo, 'con algo vencido', 'con algo vencido'), tono: 'ro' } : amarillo ? { texto: `${amarillo} por vencer`, tono: 'am' } : null,
@@ -163,14 +165,14 @@ async function tarjetaPalas(db: Db, empresas: EmpresaMin[]): Promise<RecursoInic
     resumen: `${alDia} de ${palas.length} al día`,
     meta: conHoras.length
       ? `Horómetro promedio ${fmtHorometro(Math.round(conHoras.reduce((a, p) => a + (p.horometro ?? 0), 0) / conHoras.length))}`
-      : plural(palas.length, 'pala', 'palas'),
+      : plural(palas.length, 'máquina', 'máquinas'),
     // Sin historia de horómetro en la base (se carga a mano, un valor): no hay curva.
     serie: null,
     pasosTitulo: 'Próximo',
     pasosCuenta: palas.length,
     pasos: est.slice(0, 3).map(({ p, prox }) => {
       const slug = empresaDe.get(p.empresa_id!)?.slug ?? ''
-      if (!prox) return { icono: 'calendario', texto: p.nombre, detalle: 'Sin vencimientos', tono: '', href: `/palas?empresa=${slug}&pala=${p.id}` }
+      if (!prox) return { icono: 'calendario', texto: p.nombre, detalle: 'Sin vencimientos', tono: '', href: hrefEquipo(slug, p.id, p.categoria) }
       const d = diasHastaVencimiento(prox.fecha_vencimiento!)
       const tipo = (Array.isArray(prox.tipo) ? prox.tipo[0] : prox.tipo)?.nombre ?? prox.tipo_nombre_custom ?? 'Documento'
       return {
@@ -178,7 +180,7 @@ async function tarjetaPalas(db: Db, empresas: EmpresaMin[]): Promise<RecursoInic
         texto: `${tipo} · ${p.nombre}`,
         detalle: d < 0 ? `hace ${plural(-d, 'día', 'días')}` : fCorta(prox.fecha_vencimiento!),
         tono: d < 0 ? 'v' : d <= (prox.alerta_dias ?? 30) ? 'am' : '',
-        href: `/palas?empresa=${slug}&pala=${p.id}`,
+        href: hrefEquipo(slug, p.id, p.categoria),
       }
     }),
   }
@@ -294,7 +296,7 @@ export async function cargarRecursos(
   const tieneTecnophos = empresas.some((e) => e.slug.startsWith('tecnophos'))
   const pedidos: [string, Promise<RecursoInicio | null>][] = [
     ['Flota', tarjetaFlota(db, empresas, opciones.hrefFlota, hoy)],
-    ['Palas cargadoras', tarjetaPalas(db, empresas)],
+    ['Maquinaria', tarjetaMaquinaria(db, empresas)],
     ['Stock', tarjetaStock(db, empresas, hoy)],
   ]
   if (opciones.arcor && tieneTecnophos) pedidos.push(['Tecnophos - ARCOR', tarjetaArcor()])

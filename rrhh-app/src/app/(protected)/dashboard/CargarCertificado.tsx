@@ -9,7 +9,7 @@ import { coincide } from '@/lib/texto'
 import { cn } from '@/lib/utils'
 import { Hoja, HojaCabecera } from '@/components/ui/hoja'
 import { AvatarPersona, Cuadro, IconoEmpresa, nombreCorto } from '@/components/ui/empresa'
-import { esPala } from '@/modules/palas/reglas'
+import { hrefEquipo } from '@/modules/maquinaria/reglas'
 import type { EmpresaInicio } from './tipos'
 
 interface Titular {
@@ -26,7 +26,7 @@ interface Titular {
  * "Cargar certificado" del Inicio: elegir a quién es (persona, vehículo, equipo o la
  * empresa) y seguir al formulario de siempre de ese titular, con el alta abierta.
  * No escribe nada acá: la carga, la validación y la RLS son las del legajo, Habilitaciones
- * o Palas. Solo lee la lista de titulares (cliente del navegador, la RLS decide).
+ * o Maquinaria. Solo lee la lista de titulares (cliente del navegador, la RLS decide).
  */
 export function CargarCertificado({ abierta, onCerrar, empresas }: { abierta: boolean; onCerrar: () => void; empresas: EmpresaInicio[] }) {
   const router = useRouter()
@@ -63,7 +63,7 @@ export function CargarCertificado({ abierta, onCerrar, empresas }: { abierta: bo
       for (const x of q2.data) {
         const emp = ids.get(x.empresa_id ?? '')
         if (!emp) continue
-        out.push({ key: `q${x.id}`, tipo: 'equipo', texto: x.nombre, detalle: nombreCorto(emp.nombre), slug: emp.slug, href: esPala(x.categoria) ? `/palas?empresa=${emp.slug}&pala=${x.id}` : `/empresa/${emp.slug}?vista=documentacion&equipo=${x.id}` })
+        out.push({ key: `q${x.id}`, tipo: 'equipo', texto: x.nombre, detalle: nombreCorto(emp.nombre), slug: emp.slug, href: hrefEquipo(emp.slug, x.id, x.categoria) })
       }
       for (const emp of empresas) out.push({ key: `e${emp.id}`, tipo: 'empresa', texto: emp.nombre, detalle: 'Habilitaciones', slug: emp.slug, href: `/empresa/${emp.slug}?vista=documentacion` })
       setLista(out)

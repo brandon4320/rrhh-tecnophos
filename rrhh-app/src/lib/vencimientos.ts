@@ -5,7 +5,7 @@
 // Puras (sin React ni Supabase): se usan en server components y tienen tests.
 // ============================================================
 import { diaClaveAR } from './fechas-ar'
-import { esPala } from '@/modules/palas/reglas'
+import { hrefEquipo, nombreMaquina } from '@/modules/maquinaria/reglas'
 
 /** Ventana de alerta máxima que admite un certificado (input "Alerta, días antes"). */
 export const ALERTA_DIAS_MAX = 365
@@ -83,11 +83,7 @@ export function hrefCertificado(c: CertConDueno): string | null {
   }
   if (c.equipo?.id) {
     const slug = c.equipo.empresa?.slug
-    if (!slug) return null
-    // Una pala no vive en Habilitaciones sino en Recursos → Palas cargadoras.
-    return esPala(c.equipo.categoria)
-      ? `/palas?empresa=${slug}&pala=${c.equipo.id}`
-      : `/empresa/${slug}?vista=documentacion&equipo=${c.equipo.id}`
+    return slug ? hrefEquipo(slug, c.equipo.id, c.equipo.categoria) : null
   }
   return c.empresa?.slug ? `/empresa/${c.empresa.slug}?vista=documentacion` : null
 }
@@ -96,12 +92,7 @@ export function hrefCertificado(c: CertConDueno): string | null {
 export function titularCertificado(c: CertConDueno): string {
   if (c.empleado) return [c.empleado.nombre, c.empleado.apellido].filter(Boolean).join(' ') || 'Empleado'
   if (c.vehiculo) return `Vehículo ${c.vehiculo.patente ?? ''}`.trim()
-  if (c.equipo) {
-    const nombre = c.equipo.nombre ?? ''
-    if (!esPala(c.equipo.categoria)) return nombre || 'Activo'
-    // Si ya se llama "Pala 1", prefijar daría "Pala Pala 1".
-    return /^pala/i.test(nombre.trim()) ? nombre.trim() : `Pala ${nombre}`.trim()
-  }
+  if (c.equipo) return nombreMaquina(c.equipo.nombre ?? '', c.equipo.categoria) || 'Activo'
   return c.empresa?.nombre ?? '—'
 }
 

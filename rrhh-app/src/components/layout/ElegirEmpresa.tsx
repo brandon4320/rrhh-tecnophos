@@ -8,7 +8,7 @@ type Empresa = { id: string; nombre: string; slug: string }
 
 /**
  * Paso "elegí la empresa" de las pantallas que trabajan con UNA (Habilitaciones, Mensual,
- * Armar carpeta, Palas, Stock, Pestcontrol) cuando en el menú se miran varias. Solo aparece
+ * Armar carpeta, Maquinaria, Stock, Pestcontrol) cuando en el menú se miran varias. Solo aparece
  * si hay algo que elegir (`elegirConDatos` de lib/empresas-vistas.ts): una tarjeta por empresa
  * que TIENE algo cargado en esa pantalla, con cuánto. Si ninguna tiene nada, la pantalla lo
  * dice y (si se puede cargar) ofrece en cuál empezar.
@@ -23,7 +23,7 @@ export function ElegirEmpresa({
   titulo: string
   eleccion: Exclude<EleccionConDatos<Empresa>, { tipo: 'directa' }>
   href: (slug: string) => string
-  /** Cómo se cuenta lo de cada tarjeta: ['pala', 'palas'] → "3 palas". */
+  /** Cómo se cuenta lo de cada tarjeta: ['máquina', 'máquinas'] → "3 máquinas". */
   unidad: readonly [string, string]
   /** `empezar`: título de la lista para cargar lo primero; sin él (o sin permiso) no se ofrece. */
   vacio: { titulo: string; empezar?: string }

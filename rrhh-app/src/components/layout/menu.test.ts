@@ -25,7 +25,7 @@ describe('armarMenu: mismo menú con una o varias empresas', () => {
     expect(forma(base)).toEqual([
       [null, ['Inicio', 'Empleados', 'Vencimientos', 'Firmas']],
       ['Documentación', ['Habilitaciones', 'Mensual', 'Armar carpeta']],
-      ['Recursos', ['Flota', 'Palas cargadoras', 'Stock']],
+      ['Recursos', ['Flota', 'Maquinaria', 'Stock']],
     ])
   })
 
@@ -33,7 +33,7 @@ describe('armarMenu: mismo menú con una o varias empresas', () => {
     expect(forma({ ...base, una: BB, vistas: [BB] })).toEqual([
       [null, ['Resumen', 'Empleados', 'Vencimientos', 'Firmas']],
       ['Documentación', ['Habilitaciones', 'Mensual', 'Armar carpeta']],
-      ['Recursos', ['Flota', 'Palas cargadoras', 'Stock']],
+      ['Recursos', ['Flota', 'Maquinaria', 'Stock']],
     ])
   })
 

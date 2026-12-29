@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { getSesion } from '@/lib/auth/session'
 import { tieneRol, LEGAJO_ESCRITURA } from '@/lib/auth/roles'
-import { CATEGORIA_PALAS } from '@/modules/palas/reglas'
+import { CATEGORIAS_MAQUINARIA, ordenarMaquinas } from '@/modules/maquinaria/reglas'
 import { contarPorEmpresa, elegirConDatos, empresaElegida } from '@/lib/empresas-vistas'
 import { ElegirEmpresa } from '@/components/layout/ElegirEmpresa'
 import EquiposClient from '../empresa/[slug]/EquiposClient'
@@ -12,17 +12,17 @@ const CERT_DOC =
   'id, tipo_id, tipo_nombre_custom, fecha_vencimiento, notas, alerta_dias, created_at, tipo:tipos_certificado(nombre), archivos(id, nombre, path)'
 
 /**
- * Recursos → Palas cargadoras. Una pala es un `equipos` con
- * `categoria = CATEGORIA_PALAS` (ver migración 26 y modules/palas/reglas.ts),
- * así que la pantalla reusa `EquiposClient` acotado a esa categoría: de ahí
- * salen gratis los certificados con vencimiento, los adjuntos en R2 y la RLS.
+ * Recursos → Maquinaria: palas cargadoras, barredoras, autoelevadores y otras. Una máquina es
+ * un `equipos` cuya `categoria` es una de CATEGORIAS_MAQUINARIA (ver migraciones 26 y 51 y
+ * modules/maquinaria/reglas.ts), así que la pantalla reusa `EquiposClient`: de ahí salen gratis
+ * los certificados con vencimiento, los adjuntos en R2 y la RLS.
  *
- * Hoy las palas son de ADC, pero la pantalla NO lo da por sentado: funciona
- * para cualquier empresa que tenga alguna cargada, y si el usuario ve una sola
- * empresa cae directo en la suya (igual que /flota y /stock). Con varias a la vista
- * cuentan solo las que tienen palas: una → directo; varias → se elige (`ElegirEmpresa`).
+ * La ruta sigue siendo /palas (y el parámetro `pala`) para no romper los links ya enviados.
+ *
+ * Funciona para cualquier empresa. Con varias a la vista cuentan solo las que tienen máquinas:
+ * una → directo; varias → se elige (`ElegirEmpresa`).
  */
-export default async function PalasPage({ searchParams }: { searchParams: Promise<{ empresa?: string; pala?: string }> }) {
+export default async function MaquinariaPage({ searchParams }: { searchParams: Promise<{ empresa?: string; pala?: string }> }) {
   const { empresa, pala } = await searchParams
   const supabase = await createClient()
 
@@ -35,17 +35,17 @@ export default async function PalasPage({ searchParams }: { searchParams: Promis
   let sel = elegida
   if (!sel) {
     const cantidades = await contarPorEmpresa(opciones, (id) =>
-      supabase.from('equipos').select('id', { count: 'exact', head: true }).eq('empresa_id', id).eq('categoria', CATEGORIA_PALAS).eq('activo', true)
+      supabase.from('equipos').select('id', { count: 'exact', head: true }).eq('empresa_id', id).in('categoria', CATEGORIAS_MAQUINARIA).eq('activo', true)
     )
     const eleccion = elegirConDatos(opciones, cantidades)
     if (eleccion.tipo !== 'directa') {
       return (
         <ElegirEmpresa
-          titulo="Palas cargadoras"
+          titulo="Maquinaria"
           eleccion={eleccion}
           href={(slug) => `/palas?empresa=${slug}`}
-          unidad={['pala', 'palas']}
-          vacio={{ titulo: 'Sin palas en las empresas que mirás', empezar: canEdit ? 'Cargar la primera en' : undefined }}
+          unidad={['máquina', 'máquinas']}
+          vacio={{ titulo: 'Sin máquinas en las empresas que mirás', empezar: canEdit ? 'Cargar la primera en' : undefined }}
         />
       )
     }
@@ -53,25 +53,25 @@ export default async function PalasPage({ searchParams }: { searchParams: Promis
   }
   const empresaSel = sel
 
-  const [{ data: palas, error }, { data: tiposEquipo }] = await Promise.all([
+  const [{ data: maquinas, error }, { data: tiposEquipo }] = await Promise.all([
     supabase
       .from('equipos')
       .select(`*, certificados(${CERT_DOC})`)
       .eq('empresa_id', empresaSel.id)
-      .eq('categoria', CATEGORIA_PALAS)
+      .in('categoria', CATEGORIAS_MAQUINARIA)
       .eq('activo', true)
       .order('nombre'),
     supabase.from('tipos_certificado').select('*').eq('aplica_equipo', true).order('orden'),
   ])
 
   // Una lectura que falla NO puede verse igual que "todavía no hay ninguna":
-  // sin esto, un error de permisos diría "sin palas cargadas" y nadie se entera.
+  // sin esto, un error de permisos diría "sin máquinas cargadas" y nadie se entera.
   if (error) {
     return (
       <div className="px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
-        <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Palas cargadoras</h1>
+        <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Maquinaria</h1>
         <div className="mt-6 rounded-2xl border border-danger/30 bg-danger-subtle px-5 py-4 text-sm text-danger">
-          No se pudieron cargar las palas. Detalle técnico: {error.message}
+          No se pudieron cargar las máquinas. Detalle técnico: {error.message}
         </div>
       </div>
     )
@@ -80,23 +80,25 @@ export default async function PalasPage({ searchParams }: { searchParams: Promis
   return (
     <div className="px-4 pt-2 pb-8 md:px-7 md:pt-5 md:pb-8">
       <div className="mb-6">
-        <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Palas cargadoras</h1>
+        <h1 className="text-2xl leading-tight font-medium tracking-[-0.025em]">Maquinaria</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          {empresaSel.nombre} · {palas?.length ?? 0}{' '}
-          {(palas?.length ?? 0) === 1 ? 'unidad' : 'unidades'}
+          {empresaSel.nombre} · {maquinas?.length ?? 0}{' '}
+          {(maquinas?.length ?? 0) === 1 ? 'máquina' : 'máquinas'}
         </p>
       </div>
 
       <EquiposClient
-        key={`pala-${pala ?? ''}`}
-        equipos={palas ?? []}
+        // La empresa va en la key: la lista vive en el estado y, sin esto, al cambiar de empresa
+        // en el menú quedaban a la vista las máquinas de la anterior.
+        key={`${empresaSel.id}-${pala ?? ''}`}
+        equipos={ordenarMaquinas(maquinas ?? [])}
         secciones={[]}
         tiposCertificado={tiposEquipo ?? []}
         canEdit={canEdit}
         empresaSlug={empresaSel.slug}
         empresaId={empresaSel.id}
         abiertoInicial={pala ?? null}
-        soloCategoria={CATEGORIA_PALAS}
+        maquinaria
       />
     </div>
   )

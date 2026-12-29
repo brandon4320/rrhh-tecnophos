@@ -996,8 +996,10 @@ export type Database = {
           activo: boolean | null
           anio: number | null
           categoria: string
+          combustible: string | null
           created_at: string | null
           descripcion: string | null
+          dominio: string | null
           empresa_id: string | null
           horometro: number | null
           horometro_actualizado_at: string | null
@@ -1005,16 +1007,21 @@ export type Database = {
           marca: string | null
           modelo: string | null
           nombre: string
+          numero_motor: string | null
           numero_serie: string | null
           tipo: string | null
+          titularidad: string | null
+          ubicacion: string | null
           updated_at: string | null
         }
         Insert: {
           activo?: boolean | null
           anio?: number | null
           categoria?: string
+          combustible?: string | null
           created_at?: string | null
           descripcion?: string | null
+          dominio?: string | null
           empresa_id?: string | null
           horometro?: number | null
           horometro_actualizado_at?: string | null
@@ -1022,16 +1029,21 @@ export type Database = {
           marca?: string | null
           modelo?: string | null
           nombre: string
+          numero_motor?: string | null
           numero_serie?: string | null
           tipo?: string | null
+          titularidad?: string | null
+          ubicacion?: string | null
           updated_at?: string | null
         }
         Update: {
           activo?: boolean | null
           anio?: number | null
           categoria?: string
+          combustible?: string | null
           created_at?: string | null
           descripcion?: string | null
+          dominio?: string | null
           empresa_id?: string | null
           horometro?: number | null
           horometro_actualizado_at?: string | null
@@ -1039,8 +1051,11 @@ export type Database = {
           marca?: string | null
           modelo?: string | null
           nombre?: string
+          numero_motor?: string | null
           numero_serie?: string | null
           tipo?: string | null
+          titularidad?: string | null
+          ubicacion?: string | null
           updated_at?: string | null
         }
         Relationships: [

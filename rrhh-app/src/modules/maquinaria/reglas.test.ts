@@ -1,31 +1,55 @@
 import { describe, it, expect } from 'vitest'
 import {
-  CATEGORIA_PALAS, detallePala, esPala, fmtHorometro, ordenarPalas, validarAnio, validarHorometro,
+  CATEGORIAS_MAQUINARIA, detalleMaquina, esMaquina, fmtHorometro, hrefEquipo, nombreMaquina, ordenarMaquinas, tipoMaquina,
+  validarAnio, validarHorometro,
 } from './reglas'
 
-describe('esPala', () => {
-  it('reconoce la categoría aunque venga con espacios o distinta caja', () => {
-    expect(esPala(CATEGORIA_PALAS)).toBe(true)
-    expect(esPala('  palas cargadoras ')).toBe(true)
-    expect(esPala('PALAS CARGADORAS')).toBe(true)
+describe('esMaquina', () => {
+  it('reconoce cada tipo aunque venga con espacios o distinta caja', () => {
+    for (const c of CATEGORIAS_MAQUINARIA) expect(esMaquina(c)).toBe(true)
+    expect(esMaquina('  palas cargadoras ')).toBe(true)
+    expect(tipoMaquina('BARREDORAS')?.nombre).toBe('Barredora')
+  })
+  it('las palas ya cargadas siguen siendo maquinaria (el valor guardado no cambia)', () => {
+    expect(tipoMaquina('Palas cargadoras')?.nombre).toBe('Pala cargadora')
   })
   it('no confunde con las otras categorías de equipos', () => {
-    expect(esPala('Matafuegos')).toBe(false)
-    expect(esPala('Equipos de medición')).toBe(false)
-    expect(esPala('')).toBe(false)
-    expect(esPala(null)).toBe(false)
-    expect(esPala(undefined)).toBe(false)
+    for (const c of ['Matafuegos', 'Equipos de medición', 'Herramientas', '', null, undefined]) expect(esMaquina(c)).toBe(false)
   })
 })
 
-describe('detallePala', () => {
+describe('hrefEquipo', () => {
+  it('la maquinaria va a su pantalla y el resto a Habilitaciones', () => {
+    expect(hrefEquipo('serviwhite', 'x1', 'Barredoras')).toBe('/palas?empresa=serviwhite&pala=x1')
+    expect(hrefEquipo('adc', 'x2', 'Palas cargadoras')).toBe('/palas?empresa=adc&pala=x2')
+    expect(hrefEquipo('adc', 'x3', 'Matafuegos')).toBe('/empresa/adc?vista=documentacion&equipo=x3')
+  })
+})
+
+describe('nombreMaquina', () => {
+  it('antepone el tipo solo si el nombre no lo dice', () => {
+    expect(nombreMaquina('N°3', 'Palas cargadoras')).toBe('Pala N°3')
+    expect(nombreMaquina('Pala N°3', 'Palas cargadoras')).toBe('Pala N°3')
+    expect(nombreMaquina('Tennant', 'Barredoras')).toBe('Barredora Tennant')
+    expect(nombreMaquina('barredora 1', 'Barredoras')).toBe('barredora 1')
+  })
+  it('un autoelevador cargado como pala no pasa a llamarse "Pala Autoelevador"', () => {
+    expect(nombreMaquina('Autoelevador', 'Palas cargadoras')).toBe('Autoelevador')
+  })
+  it('"Otras máquinas" y lo que no es maquinaria quedan como están', () => {
+    expect(nombreMaquina('Hidrolavadora', 'Otras máquinas')).toBe('Hidrolavadora')
+    expect(nombreMaquina('Matafuego 5 kg', 'Matafuegos')).toBe('Matafuego 5 kg')
+  })
+})
+
+describe('detalleMaquina', () => {
   it('arma marca, modelo y año en una línea', () => {
-    expect(detallePala({ nombre: 'Pala 1', marca: 'Caterpillar', modelo: '950H', anio: 2015 }))
+    expect(detalleMaquina({ nombre: 'Pala 1', marca: 'Caterpillar', modelo: '950H', anio: 2015 }))
       .toBe('Caterpillar 950H 2015')
   })
   it('saltea lo que falta y devuelve vacío si no hay nada', () => {
-    expect(detallePala({ nombre: 'Pala 1', marca: 'Caterpillar', modelo: null, anio: 2015 })).toBe('Caterpillar 2015')
-    expect(detallePala({ nombre: 'Pala 1' })).toBe('')
+    expect(detalleMaquina({ nombre: 'Pala 1', marca: 'Caterpillar', modelo: null, anio: 2015 })).toBe('Caterpillar 2015')
+    expect(detalleMaquina({ nombre: 'Pala 1' })).toBe('')
   })
 })
 
@@ -75,14 +99,14 @@ describe('validarAnio', () => {
   })
 })
 
-describe('ordenarPalas', () => {
+describe('ordenarMaquinas', () => {
   it('ordena por nombre con los números en orden humano', () => {
     const palas = [{ nombre: 'Pala 10' }, { nombre: 'Pala 2' }, { nombre: 'Cargadora A' }]
-    expect(ordenarPalas(palas).map((p) => p.nombre)).toEqual(['Cargadora A', 'Pala 2', 'Pala 10'])
+    expect(ordenarMaquinas(palas).map((p) => p.nombre)).toEqual(['Cargadora A', 'Pala 2', 'Pala 10'])
   })
   it('no toca el arreglo original', () => {
     const palas = [{ nombre: 'B' }, { nombre: 'A' }]
-    ordenarPalas(palas)
+    ordenarMaquinas(palas)
     expect(palas.map((p) => p.nombre)).toEqual(['B', 'A'])
   })
 })
