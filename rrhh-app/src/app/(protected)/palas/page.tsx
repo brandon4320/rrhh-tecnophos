@@ -88,7 +88,9 @@ export default async function MaquinariaPage({ searchParams }: { searchParams: P
       </div>
 
       <EquiposClient
-        key={`pala-${pala ?? ''}`}
+        // La empresa va en la key: la lista vive en el estado y, sin esto, al cambiar de empresa
+        // en el menú quedaban a la vista las máquinas de la anterior.
+        key={`${empresaSel.id}-${pala ?? ''}`}
         equipos={ordenarMaquinas(maquinas ?? [])}
         secciones={[]}
         tiposCertificado={tiposEquipo ?? []}

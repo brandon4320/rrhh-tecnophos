@@ -155,7 +155,8 @@ async function tarjetaMaquinaria(db: Db, empresas: EmpresaMin[]): Promise<Recurs
   return {
     key: 'palas',
     titulo: 'Maquinaria',
-    href: `/palas?empresa=${unaEmpresa?.slug ?? empresaDe.get(palas[0].empresa_id!)?.slug ?? ''}`,
+    // Con máquinas en varias empresas, /palas pide elegir una: nunca se entra sola en la primera.
+    href: `/palas?empresa=${(unaEmpresa ? [unaEmpresa] : empresas).map((e) => e.slug).join(',')}`,
     icono: 'bulldozer',
     color: 'var(--f-ope)',
     chip: rojo ? { texto: plural(rojo, 'con algo vencido', 'con algo vencido'), tono: 'ro' } : amarillo ? { texto: `${amarillo} por vencer`, tono: 'am' } : null,
